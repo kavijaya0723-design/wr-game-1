@@ -40,6 +40,10 @@
     inventoryPanel: document.getElementById('inventory-panel'),
     inventoryList: document.getElementById('inventory-list'),
     btnCloseInventory: document.getElementById('btn-close-inventory'),
+    progressWidget: document.getElementById('progress-widget'),
+    progressPercent: document.getElementById('progress-percent'),
+    progressFill: document.getElementById('progress-fill'),
+    progressDetail: document.getElementById('progress-detail'),
     btnBackMenu: document.getElementById('btn-back-menu'),
     whisper: document.getElementById('whisper-toast'),
     btnFog: document.getElementById('btn-fog'),
@@ -2621,11 +2625,25 @@
     `).join('');
   }
 
+  function updateProgressMeter() {
+    const total = INVESTIGATABLES.length + TOTAL_CLUES;
+    const done = investigatedIds.size + collectedClueIds.size;
+    const pct = Math.min(100, Math.round((done / total) * 100));
+    ui.progressPercent.textContent = `${pct}%`;
+    ui.progressFill.style.width = `${pct}%`;
+    ui.progressDetail.textContent = `${done} / ${total} discoveries`;
+    ui.progressWidget.classList.toggle('complete', done >= total);
+    if (done >= total) {
+      showWhisper('Investigation Complete (100%) — Oakhaven’s dark secret is uncovered!', false, 6.0);
+    }
+  }
+
   function collectClue(clue) {
     if (!clue || collectedClueIds.has(clue.id)) return false;
     collectedClueIds.add(clue.id);
     collectedClues.push(clue);
     renderInventory();
+    updateProgressMeter();
     audio.playSpiritChime(false);
     showWhisper(`Clue collected: ${clue.name} (${collectedClues.length}/${TOTAL_CLUES})`, false, 3.6);
     if (collectedClues.length === TOTAL_CLUES) {
@@ -2742,7 +2760,9 @@
 
   function openHouseModal(house) {
     activeHouse = house;
+    const isNew = !investigatedIds.has(house.id);
     investigatedIds.add(house.id);
+    if (isNew) updateProgressMeter();
     ui.houseEyebrow.textContent = house.eyebrow;
     ui.houseTitle.textContent = house.name;
     ui.houseDesc.textContent = house.desc;
@@ -2827,8 +2847,10 @@
     ui.menu.classList.add('hidden');
     ui.controls.classList.remove('hidden');
     ui.btnInventoryToggle.classList.remove('hidden');
+    ui.progressWidget.classList.remove('hidden');
     ui.hint.classList.add('hidden');
     renderInventory();
+    updateProgressMeter();
     showLevelBanner();
     if (LEVELS[state.selectedLevel].blood) triggerLightning();
   }
@@ -2841,6 +2863,7 @@
     ui.banner.classList.add('hidden');
     ui.controls.classList.add('hidden');
     ui.btnInventoryToggle.classList.add('hidden');
+    ui.progressWidget.classList.add('hidden');
     ui.inventoryPanel.classList.add('hidden');
     ui.hint.classList.add('hidden');
     ui.menu.classList.remove('hidden');

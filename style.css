@@ -587,6 +587,82 @@ kbd {
   gap: 12px;
 }
 
+/* ===== Investigation Progress Meter ===== */
+.progress-widget {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 14;
+  min-width: 210px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--panel-bg);
+  border: 1px solid rgba(229, 190, 115, 0.38);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.3s ease, visibility 0.3s ease, border-color 0.25s ease;
+}
+
+.progress-widget.complete {
+  border-color: rgba(130, 224, 186, 0.78);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(114, 214, 178, 0.28);
+}
+
+.progress-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.progress-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+#progress-percent {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  color: var(--accent-gold);
+}
+
+.progress-widget.complete #progress-percent {
+  color: #96ecd0;
+}
+
+.progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-bottom: 5px;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #a8323e, #e5a94c, #f2d586);
+  box-shadow: 0 0 10px rgba(240, 170, 82, 0.45);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-widget.complete .progress-fill {
+  background: linear-gradient(90deg, #4da88f, #8be5c8);
+}
+
+.progress-detail {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #bfb8ab;
+}
+
 /* ===== Clues Inventory Badge & Panel ===== */
 .inventory-badge {
   position: fixed;
