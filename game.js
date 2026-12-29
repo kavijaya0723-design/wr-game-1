@@ -1643,6 +1643,463 @@
     ctx.restore();
   }
 
+  function drawDarkSidePaths(W, H, px, py) {
+    const drawBranch = (pts, baseW) => {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Soft dark muddy border
+      ctx.strokeStyle = 'rgba(7, 9, 11, 0.72)';
+      ctx.lineWidth = baseW * 1.38;
+      ctx.beginPath();
+      pts.forEach(([nx, ny, d], i) => {
+        const x = nx * W + px * d;
+        const y = ny * H + py * (d * 0.45);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Damp dirt/ash core
+      ctx.strokeStyle = 'rgba(26, 28, 32, 0.78)';
+      ctx.lineWidth = baseW;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const S = Math.min(W / 1280, H / 720);
+    // Left dark footpath toward Old Manor & cemetery corner
+    drawBranch([
+      [0.44, 0.74, 34],
+      [0.36, 0.71, 32],
+      [0.29, 0.68, 31],
+      [0.22, 0.65, 29],
+      [0.14, 0.635, 28]
+    ], 18 * S);
+
+    // Right dark footpath toward Tavern, Well & Shed
+    drawBranch([
+      [0.57, 0.75, 34],
+      [0.65, 0.73, 33],
+      [0.74, 0.70, 32],
+      [0.83, 0.68, 30],
+      [0.91, 0.66, 29]
+    ], 18 * S);
+
+    // Worn stepping stones on both branching paths
+    const stones = [
+      [0.39, 0.722, 33, 9], [0.33, 0.696, 32, 8], [0.27, 0.672, 31, 7], [0.21, 0.648, 29, 6],
+      [0.62, 0.738, 33, 9], [0.69, 0.716, 32, 8], [0.76, 0.694, 31, 7], [0.84, 0.676, 30, 6]
+    ];
+    stones.forEach(([nx, ny, d, r]) => {
+      const sx = nx * W + px * d;
+      const sy = ny * H + py * (d * 0.45);
+      ctx.fillStyle = 'rgba(46, 52, 60, 0.56)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, r * 1.45 * S, r * 0.5 * S, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawIronArchGate(W, H, px, py, S) {
+    const gx = W * 0.50 + px * 28;
+    const gy = H * 0.618 + py * 12;
+    const s = S * 0.78;
+    const blood = LEVELS[state.selectedLevel].blood;
+
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.scale(s, s);
+
+    // Stone pillars
+    [-98, 98].forEach((ox, idx) => {
+      ctx.fillStyle = '#191d24';
+      ctx.fillRect(ox - 16, -96, 32, 102);
+      // Cracked stone cap
+      ctx.fillStyle = '#252a33';
+      ctx.fillRect(ox - 20, -104, 40, 10);
+      // Subtle moss streak
+      ctx.fillStyle = 'rgba(26, 42, 32, 0.55)';
+      ctx.fillRect(ox - 14, -84, 8, 34);
+      // Rim light
+      ctx.fillStyle = 'rgba(170, 194, 224, 0.2)';
+      ctx.fillRect(ox + (idx === 0 ? 13 : -16), -96, 3, 96);
+
+      // Pillar wrought-iron sconce glow
+      if (state.lanternsOn) {
+        const flick = 0.8 + Math.sin(state.time * 8.2 + idx * 2.1) * 0.14;
+        const glow = ctx.createRadialGradient(ox, -112, 2, ox, -112, 46 * flick);
+        glow.addColorStop(0, blood ? `rgba(255, 118, 124, ${0.52 * flick})` : `rgba(255, 208, 128, ${0.5 * flick})`);
+        glow.addColorStop(1, 'rgba(200, 90, 30, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(ox, -112, 46 * flick, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#14161b';
+      ctx.fillRect(ox - 6, -120, 12, 16);
+      ctx.fillStyle = state.lanternsOn ? (blood ? '#ff8e96' : '#ffe09c') : '#29303c';
+      ctx.fillRect(ox - 3.5, -116, 7, 9);
+    });
+
+    // Overhead gothic wrought-iron arch
+    ctx.strokeStyle = '#0e1116';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-88, -82);
+    ctx.quadraticCurveTo(0, -158, 88, -82);
+    ctx.stroke();
+
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-84, -68);
+    ctx.quadraticCurveTo(0, -138, 84, -68);
+    ctx.stroke();
+
+    // Arch finial spikes
+    for (let i = -3; i <= 3; i++) {
+      const t = (i + 3) / 6;
+      const ax = -76 + t * 152;
+      const ay = -82 - Math.sin(t * Math.PI) * 38;
+      ctx.fillStyle = '#0d1015';
+      ctx.fillRect(ax - 1.5, ay - 16, 3, 18);
+    }
+
+    // Half-ajar crooked iron gate leaves
+    const drawGateLeaf = (hingeX, dir, skew) => {
+      ctx.save();
+      ctx.translate(hingeX, 0);
+      ctx.transform(1, skew, 0, 1, 0, 0);
+      ctx.strokeStyle = '#11141a';
+      ctx.lineWidth = 3;
+      const leafW = 62;
+      ctx.strokeRect(dir > 0 ? 0 : -leafW, -76, leafW, 76);
+      for (let b = 1; b < 5; b++) {
+        const bx = dir * (leafW * b / 5);
+        ctx.beginPath();
+        ctx.moveTo(bx, -84);
+        ctx.lineTo(bx, 0);
+        ctx.stroke();
+        // Spear tip
+        ctx.fillStyle = '#151921';
+        ctx.beginPath();
+        ctx.moveTo(bx, -92);
+        ctx.lineTo(bx - 3.5, -83);
+        ctx.lineTo(bx + 3.5, -83);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    drawGateLeaf(-84, 1, 0.08);
+    drawGateLeaf(84, -1, -0.05);
+
+    // Perched silhouette crow on right pillar
+    ctx.save();
+    ctx.translate(104, -104);
+    const tilt = Math.sin(state.time * 0.9) > 0.85 ? -0.18 : 0.04;
+    ctx.fillStyle = '#080a0e';
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 6, 8, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(-3, -13);
+    ctx.rotate(tilt);
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(-10, 2);
+    ctx.lineTo(-4, 3);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawCemeteryCorner(W, H, px, py, S) {
+    const cx = W * 0.14 + px * 32;
+    const cy = H * 0.72 + py * 14;
+    const s = S * 0.82;
+    const blood = LEVELS[state.selectedLevel].blood;
+
+    // Eerie ground wisp hovering behind tombstones
+    const wispGlow = ctx.createRadialGradient(cx, cy - 16 * s, 4, cx, cy - 16 * s, 72 * s);
+    wispGlow.addColorStop(0, blood ? 'rgba(220, 68, 82, 0.22)' : 'rgba(110, 200, 224, 0.22)');
+    wispGlow.addColorStop(1, 'rgba(60, 120, 150, 0)');
+    ctx.fillStyle = wispGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 16 * s, 72 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    const graves = [
+      { ox: -54, oy: -4, tilt: -0.14, h: 38, cross: false },
+      { ox: -22, oy: -12, tilt: 0.08, h: 52, cross: true },
+      { ox: 12, oy: -2, tilt: 0.16, h: 34, cross: false },
+      { ox: 42, oy: -10, tilt: -0.07, h: 42, cross: false }
+    ];
+
+    graves.forEach((g) => {
+      ctx.save();
+      ctx.translate(cx + g.ox * s, cy + g.oy * s);
+      ctx.rotate(g.tilt);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#252a32';
+      if (g.cross) {
+        ctx.fillRect(-4.5, -g.h, 9, g.h + 2);
+        ctx.fillRect(-15, -g.h + 12, 30, 7);
+        ctx.strokeStyle = 'rgba(166, 192, 224, 0.2)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, -g.h + 15, 9, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-12, 2);
+        ctx.lineTo(-12, -g.h + 12);
+        ctx.arc(0, -g.h + 12, 12, Math.PI, 0);
+        ctx.lineTo(12, 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(160, 184, 214, 0.16)';
+        ctx.fillRect(-10, -g.h + 14, 2, g.h - 14);
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawWishingWell(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 34, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone base
+    ctx.fillStyle = '#252a33';
+    ctx.fillRect(-24, -28, 48, 30);
+    ctx.fillStyle = '#1b1f27';
+    ctx.fillRect(-26, -30, 52, 6);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-22, -22, 18, 9);
+    ctx.strokeRect(-4, -22, 20, 9);
+    ctx.strokeRect(-14, -13, 22, 10);
+
+    // Timber posts & sagging roof
+    ctx.fillStyle = '#1e1612';
+    ctx.fillRect(-22, -74, 5, 46);
+    ctx.fillRect(17, -74, 5, 46);
+    ctx.fillStyle = '#10141a';
+    ctx.beginPath();
+    ctx.moveTo(-34, -68);
+    ctx.lineTo(0, -96);
+    ctx.lineTo(34, -66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(170, 194, 222, 0.2)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -96);
+    ctx.lineTo(34, -66);
+    ctx.stroke();
+
+    // Rope & dangling bucket
+    ctx.strokeStyle = '#3a3026';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -68);
+    ctx.lineTo(Math.sin(state.time * 1.4) * 3, -38);
+    ctx.stroke();
+    ctx.fillStyle = '#2a2018';
+    ctx.fillRect(-6 + Math.sin(state.time * 1.4) * 3, -38, 12, 10);
+    ctx.restore();
+  }
+
+  function drawBrokenCart(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.14);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 42, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Slumped wagon bed
+    ctx.fillStyle = '#231b15';
+    ctx.fillRect(-38, -22, 72, 18);
+    ctx.strokeStyle = '#140f0c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-38, -22, 72, 18);
+    // Side slats
+    ctx.fillStyle = '#2c221b';
+    ctx.fillRect(-34, -34, 6, 14);
+    ctx.fillRect(-8, -34, 6, 14);
+    ctx.fillRect(18, -34, 6, 14);
+    ctx.fillRect(-36, -34, 66, 5);
+
+    // Cracked spoke wheel
+    ctx.save();
+    ctx.translate(-12, -2);
+    ctx.strokeStyle = '#1a1410';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawBarrelsAndCrates(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crate
+    ctx.fillStyle = '#241b14';
+    ctx.fillRect(-30, -24, 26, 26);
+    ctx.strokeStyle = '#140e0a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-30, -24, 26, 26);
+    ctx.beginPath();
+    ctx.moveTo(-30, -24); ctx.lineTo(-4, 2);
+    ctx.stroke();
+
+    // Barrel
+    ctx.fillStyle = '#2d2118';
+    ctx.beginPath();
+    ctx.ellipse(10, -14, 12, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#17191f';
+    ctx.fillRect(-1, -21, 22, 3);
+    ctx.fillRect(-1, -8, 22, 3);
+    ctx.restore();
+  }
+
+  function drawCandleShrine(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    // Low stone plinth
+    ctx.fillStyle = '#232830';
+    ctx.fillRect(-16, -12, 32, 14);
+    ctx.fillStyle = '#181c22';
+    ctx.fillRect(-20, -16, 40, 5);
+
+    const candles = [[-10, 12], [-2, 17], [7, 10]];
+    candles.forEach(([ox, h], i) => {
+      ctx.fillStyle = '#cfc3aa';
+      ctx.fillRect(ox - 2.2, -16 - h, 4.4, h);
+      if (state.lanternsOn) {
+        const flick = 0.78 + Math.sin(state.time * 11 + i * 2.3) * 0.16;
+        const g = ctx.createRadialGradient(ox, -18 - h, 1, ox, -18 - h, 24 * flick);
+        g.addColorStop(0, `rgba(255, 224, 140, ${0.65 * flick})`);
+        g.addColorStop(1, 'rgba(240, 130, 40, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ox, -18 - h, 24 * flick, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff0b2';
+        ctx.beginPath();
+        ctx.arc(ox, -18 - h, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawHangingVines(W, H, px, py) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(10, 15, 13, 0.78)';
+    ctx.lineWidth = 2;
+    const vines = [
+      [0.02, 0.0, 0.24, 1],
+      [0.06, 0.0, 0.18, 2.4],
+      [0.94, 0.0, 0.21, 3.8],
+      [0.98, 0.0, 0.27, 5.1]
+    ];
+    vines.forEach(([vx, vy, len, seed]) => {
+      const sx = vx * W + px * 58;
+      const sy = vy * H + py * 12;
+      const sway = Math.sin(state.time * 1.3 + seed) * 14;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * H * 0.55, sx + sway, sy + len * H);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawDistantHouseSilhouette(x, y, scale, tall) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#0d131c';
+    if (tall) {
+      // Leaning abandoned windmill / watchtower silhouette
+      ctx.rotate(0.05);
+      ctx.beginPath();
+      ctx.moveTo(-26, 8);
+      ctx.lineTo(-16, -98);
+      ctx.lineTo(16, -98);
+      ctx.lineTo(26, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-22, -98);
+      ctx.lineTo(0, -132);
+      ctx.lineTo(22, -98);
+      ctx.closePath();
+      ctx.fill();
+      // Broken windmill sails slowly creaking
+      ctx.save();
+      ctx.translate(0, -90);
+      ctx.rotate(state.time * 0.12);
+      ctx.strokeStyle = '#0b1018';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-48, 0); ctx.lineTo(48, 0);
+      ctx.moveTo(0, -48); ctx.lineTo(0, 48);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-42, -8, 22, 8);
+      ctx.strokeRect(20, 0, 22, 8);
+      ctx.restore();
+    } else {
+      // Distant ruined gable house
+      ctx.fillRect(-44, -46, 88, 52);
+      ctx.beginPath();
+      ctx.moveTo(-54, -44);
+      ctx.lineTo(-8, -86);
+      ctx.lineTo(50, -42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(16, -92, 14, 42);
+    }
+    ctx.restore();
+  }
+
   function drawBrokenFenceRun(pts, px, py, scaleBase) {
     ctx.save();
     for (let i = 0; i < pts.length; i++) {
@@ -1845,17 +2302,30 @@
     // 3. Back valley fog
     drawFogLayer('back', W, H, px, py);
 
-    // 4. Mid-distant pine clusters & gnarled trees behind houses
-    drawPineCluster(W * 0.08 + px * 22, H * 0.59 + py * 12, S * 0.92, '#0a1418');
+    // 4. Mid-distant pine clusters, ruined silhouettes & gnarled trees behind houses
+    drawPineCluster(W * 0.04 + px * 20, H * 0.58 + py * 12, S * 0.96, '#091216');
+    drawPineCluster(W * 0.16 + px * 21, H * 0.56 + py * 12, S * 0.78, '#0b151a');
     drawPineCluster(W * 0.34 + px * 22, H * 0.56 + py * 12, S * 0.72, '#0c161b');
+    drawPineCluster(W * 0.43 + px * 21, H * 0.54 + py * 12, S * 0.64, '#0c151b');
+    drawPineCluster(W * 0.57 + px * 21, H * 0.54 + py * 12, S * 0.68, '#0b151b');
     drawPineCluster(W * 0.65 + px * 22, H * 0.57 + py * 12, S * 0.78, '#0b151a');
-    drawPineCluster(W * 0.93 + px * 22, H * 0.60 + py * 12, S * 0.96, '#091216');
+    drawPineCluster(W * 0.83 + px * 21, H * 0.57 + py * 12, S * 0.82, '#0a1418');
+    drawPineCluster(W * 0.95 + px * 20, H * 0.60 + py * 12, S * 0.98, '#091216');
+
+    // Distant abandoned house & creaking windmill silhouettes in the mist
+    drawDistantHouseSilhouette(W * 0.21 + px * 22, H * 0.555 + py * 11, S * 0.82, false);
+    drawDistantHouseSilhouette(W * 0.79 + px * 22, H * 0.555 + py * 11, S * 0.88, true);
 
     drawDeadTree(W * 0.37 + px * 24, H * 0.57 + py * 12, 46 * S, -Math.PI / 2 - 0.08, 4, 2.3, '#10151c', 0.025);
     drawDeadTree(W * 0.61 + px * 24, H * 0.57 + py * 12, 44 * S, -Math.PI / 2 + 0.1, 4, 5.1, '#10151c', 0.025);
+    drawDeadTree(W * 0.08 + px * 24, H * 0.62 + py * 13, 52 * S, -Math.PI / 2 + 0.12, 4, 6.4, '#0f141b', 0.022);
 
-    // 5. Ground hillside & winding cobblestone road
+    // 5. Ground hillside, winding cobblestone road & dark branching pathways
     drawGroundAndRoad(W, H, px, py);
+    drawDarkSidePaths(W, H, px, py);
+
+    // 5.5 Gothic wrought-iron archway gate straddling the upper village road
+    drawIronArchGate(W, H, px, py, S);
 
     // 6. Abandoned Village Houses (depth-ordered)
     drawAbandonedHouse({
@@ -1899,6 +2369,12 @@
       hasLantern: false
     });
 
+    // Environmental storytelling props around the abandoned houses
+    drawCemeteryCorner(W, H, px, py, S);
+    drawBrokenCart(W * 0.235 + px * 36, H * 0.745 + py * 16, S * 0.86);
+    drawWishingWell(W * 0.825 + px * 34, H * 0.72 + py * 15, S * 0.84);
+    drawBarrelsAndCrates(W * 0.695 + px * 34, H * 0.685 + py * 16, S * 0.88);
+
     // 7. Midground fog weaving around houses
     drawFogLayer('mid', W, H, px, py);
 
@@ -1919,8 +2395,9 @@
       { x: 0.96, y: 0.87, s: 1.3, tilt: 0.12, depth: 46 }
     ], px, py, S);
 
-    // Tilted roadside signpost on the left
+    // Tilted roadside signpost & flickering candle shrine on the left
     drawSignpost(W * 0.355 + px * 38, H * 0.79 + py * 18, S * 0.95);
+    drawCandleShrine(W * 0.388 + px * 38, H * 0.798 + py * 18, S * 0.92);
 
     // Crooked road lantern post on the right foreground
     const postX = W * 0.675 + px * 40;
@@ -1954,9 +2431,10 @@
     actors.forEach((a) => a.draw());
     drawStepAndSpiritParticles(W, H, dt, px, py);
 
-    // 10. Foreground framing gnarled dead oaks
+    // 10. Foreground framing gnarled dead oaks & hanging dark vines
     drawDeadTree(W * -0.015 + px * 54, H * 1.02 + py * 20, 128 * S, -Math.PI / 2 + 0.38, 5, 7.1, '#080b10', 0.022);
     drawDeadTree(W * 1.015 + px * 54, H * 1.02 + py * 20, 134 * S, -Math.PI / 2 - 0.36, 5, 9.4, '#080b10', 0.022);
+    drawHangingVines(W, H, px, py);
 
     // 11. Rolling foreground fog, ground haze, chimney smoke & floating motes
     drawFogLayer('front', W, H, px, py);
