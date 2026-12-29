@@ -574,6 +574,35 @@ kbd {
   gap: 12px;
 }
 
+/* ===== Spirit Whisper Toast ===== */
+.whisper-toast {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  max-width: min(560px, 88vw);
+  text-align: center;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+  color: #d8ecf2;
+  background: linear-gradient(90deg, transparent, rgba(8, 14, 22, 0.82), transparent);
+  padding: 8px 28px;
+  border-top: 1px solid rgba(132, 214, 232, 0.25);
+  border-bottom: 1px solid rgba(132, 214, 232, 0.25);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 16px rgba(114, 206, 228, 0.35);
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.whisper-toast.crimson {
+  color: #f6ced1;
+  border-color: rgba(214, 72, 84, 0.32);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 18px rgba(209, 56, 70, 0.45);
+}
+
 /* ===== In-Scene Level Banner & Bottom Controls ===== */
 .level-banner {
   position: fixed;

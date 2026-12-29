@@ -29,6 +29,7 @@
     btnCloseLevels: document.getElementById('btn-close-levels'),
     btnCloseInstructions: document.getElementById('btn-close-instructions'),
     btnBackMenu: document.getElementById('btn-back-menu'),
+    whisper: document.getElementById('whisper-toast'),
     btnFog: document.getElementById('btn-fog'),
     btnLanterns: document.getElementById('btn-lanterns'),
     btnLightning: document.getElementById('btn-lightning'),
@@ -186,6 +187,44 @@
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       src.connect(lp).connect(g).connect(this.master);
       src.start(t);
+    },
+    playStep(sprinting) {
+      if (!this.enabled || !this.ctx) return;
+      const t = this.ctx.createBuffer ? this.ctx.currentTime : 0;
+      const dur = 0.065;
+      const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 460 + (Math.random() - 0.5) * 140;
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(sprinting ? 0.14 : 0.075, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(bp).connect(g).connect(this.master);
+      src.start(t);
+    },
+    playSpiritChime(crimson) {
+      if (!this.enabled || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const freqs = crimson ? [220, 261.6, 311.1] : [392, 523.25, 659.25];
+      freqs.forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t + i * 0.09);
+        g.gain.setValueAtTime(0.001, t + i * 0.09);
+        g.gain.linearRampToValueAtTime(0.055, t + i * 0.09 + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 1.6);
+        osc.connect(g).connect(this.master);
+        osc.start(t + i * 0.09);
+        osc.stop(t + i * 0.09 + 1.7);
+      });
     }
   };
 
@@ -261,6 +300,665 @@
   }));
 
   const smokePuffs = [];
+  const stepPuffs = [];
+  const spiritSparks = [];
+  const keys = {};
+
+  // =========================================================================
+  // PLAYER EXPLORER & CHARACTER SPIRITS
+  // =========================================================================
+  const player = {
+    x: 0.48,           // normalized 0..1
+    y: 0.84,           // normalized walkable depth 0.60..0.94
+    vx: 0,
+    vy: 0,
+    facing: 1,         // 1 = right, -1 = left
+    moving: false,
+    sprinting: false,
+    walkPhase: 0,
+    breathPhase: 0,
+    stepTimer: 0,
+    lanternSwing: 0,
+    scarfNodes: [
+      { ox: 0, oy: 0 },
+      { ox: -10, oy: 2 },
+      { ox: -20, oy: 5 },
+      { ox: -30, oy: 9 }
+    ]
+  };
+
+  // Friendly glowing companion spirit orbiting near the explorer
+  const companionSpirit = {
+    x: 0.44,
+    y: 0.72,
+    phase: 0,
+    trail: []
+  };
+
+  // Haunting village spirits wandering landmarks
+  const villageSpirits = [
+    {
+      id: 'maiden',
+      name: 'The Lost Maiden',
+      kind: 'maiden',
+      baseX: 0.27,
+      baseY: 0.70,
+      x: 0.27,
+      y: 0.70,
+      driftX: 0.055,
+      driftY: 0.014,
+      speed: 0.42,
+      phase: 0.4,
+      minLevel: 0,
+      whisper: '“The road remembers every traveler who never turned back…”',
+      cooldown: 0,
+      glowBoost: 0,
+      facing: 1
+    },
+    {
+      id: 'watchman',
+      name: 'The Hollow Watchman',
+      kind: 'watchman',
+      baseX: 0.72,
+      baseY: 0.72,
+      x: 0.72,
+      y: 0.72,
+      driftX: 0.048,
+      driftY: 0.012,
+      speed: 0.36,
+      phase: 2.3,
+      minLevel: 0,
+      whisper: '“Keep your lantern high… the fog hungers for cold glass.”',
+      cooldown: 0,
+      glowBoost: 0,
+      facing: -1
+    },
+    {
+      id: 'chapel_wraith',
+      name: 'The Chapel Wraith',
+      kind: 'wraith',
+      baseX: 0.50,
+      baseY: 0.63,
+      x: 0.50,
+      y: 0.63,
+      driftX: 0.085,
+      driftY: 0.016,
+      speed: 0.52,
+      phase: 4.1,
+      minLevel: 1,
+      whisper: '“Three tolls remain before Oakhaven claims your shadow…”',
+      cooldown: 0,
+      glowBoost: 0,
+      facing: 1
+    },
+    {
+      id: 'shade',
+      name: 'Crimson Shade',
+      kind: 'shade',
+      baseX: 0.14,
+      baseY: 0.78,
+      x: 0.14,
+      y: 0.78,
+      driftX: 0.07,
+      driftY: 0.02,
+      speed: 0.68,
+      phase: 1.2,
+      minLevel: 2,
+      whisper: '“The blood moon opens every door that should stay sealed.”',
+      cooldown: 0,
+      glowBoost: 0,
+      facing: 1
+    }
+  ];
+
+  let whisperTimer = 0;
+
+  function showWhisper(text, crimson = false, duration = 4.6) {
+    ui.whisper.textContent = text;
+    ui.whisper.classList.toggle('crimson', crimson);
+    ui.whisper.classList.remove('hidden');
+    whisperTimer = duration;
+  }
+
+  function depthScale(normY, baseS) {
+    const t = Math.max(0, Math.min(1, (normY - 0.58) / 0.38));
+    return (0.56 + t * 0.76) * baseS;
+  }
+
+  function updatePlayer(dt) {
+    player.breathPhase += dt * 2.1;
+
+    if (state.mode !== 'playing') {
+      player.moving = false;
+      player.sprinting = false;
+      player.vx *= 0.85;
+      player.vy *= 0.85;
+      player.lanternSwing += (Math.sin(state.time * 1.6) * 0.08 - player.lanternSwing) * Math.min(1, dt * 5);
+    } else {
+      let ix = 0;
+      let iy = 0;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+
+      player.moving = ix !== 0 || iy !== 0;
+      player.sprinting = player.moving && (keys['ShiftLeft'] || keys['ShiftRight']);
+
+      if (player.moving) {
+        const len = Math.hypot(ix, iy);
+        ix /= len;
+        iy /= len;
+        if (Math.abs(ix) > 0.05) player.facing = ix > 0 ? 1 : -1;
+
+        const baseSpeed = player.sprinting ? 0.25 : 0.145;
+        // Scale vertical speed slightly for perspective feel
+        player.vx = ix * baseSpeed;
+        player.vy = iy * baseSpeed * 0.58;
+
+        player.x = Math.max(0.06, Math.min(0.94, player.x + player.vx * dt));
+        player.y = Math.max(0.60, Math.min(0.94, player.y + player.vy * dt));
+
+        // Walk cycle phase & boot dust puffs
+        const freq = player.sprinting ? 13.5 : 8.6;
+        player.walkPhase += dt * freq;
+
+        player.stepTimer -= dt;
+        if (player.stepTimer <= 0) {
+          player.stepTimer = player.sprinting ? 0.23 : 0.37;
+          audio.playStep(player.sprinting);
+          if (stepPuffs.length < 36) {
+            stepPuffs.push({
+              x: player.x - player.facing * 0.004,
+              y: player.y + 0.002,
+              vx: -player.facing * (0.008 + Math.random() * 0.014),
+              vy: -0.005 - Math.random() * 0.009,
+              r: 4 + Math.random() * 4,
+              alpha: player.sprinting ? 0.34 : 0.22
+            });
+          }
+        }
+        player.lanternSwing += ((player.sprinting ? -0.35 : -0.18) * player.facing + Math.sin(player.walkPhase) * 0.16 - player.lanternSwing) * Math.min(1, dt * 10);
+      } else {
+        player.vx *= 0.78;
+        player.vy *= 0.78;
+        player.lanternSwing += (Math.sin(state.time * 1.9) * 0.08 - player.lanternSwing) * Math.min(1, dt * 6);
+      }
+    }
+
+    // Simple trailing cloth physics for the crimson scarf
+    const windBias = -0.35 - Math.sin(state.time * 1.7) * 0.2;
+    const speedPull = -player.vx * 180 + (player.facing * -14);
+    for (let i = 1; i < player.scarfNodes.length; i++) {
+      const prev = player.scarfNodes[i - 1];
+      const cur = player.scarfNodes[i];
+      const wave = Math.sin(state.time * (player.sprinting ? 11 : 5.2) - i * 1.1) * (player.sprinting ? 5.5 : 3.2);
+      const tx = prev.ox + speedPull * 0.42 + windBias * 8;
+      const ty = prev.oy + 3.2 + wave * 0.6;
+      cur.ox += (tx - cur.ox) * Math.min(1, dt * (12 - i * 1.8));
+      cur.oy += (ty - cur.oy) * Math.min(1, dt * (12 - i * 1.8));
+    }
+
+    // Companion guiding spirit gently follows the explorer
+    companionSpirit.phase += dt * 2.6;
+    const targetCx = player.x - player.facing * 0.048 + Math.sin(companionSpirit.phase * 0.7) * 0.014;
+    const targetCy = player.y - 0.115 + Math.sin(companionSpirit.phase) * 0.016;
+    companionSpirit.x += (targetCx - companionSpirit.x) * Math.min(1, dt * 3.1);
+    companionSpirit.y += (targetCy - companionSpirit.y) * Math.min(1, dt * 3.1);
+
+    companionSpirit.trail.push({ x: companionSpirit.x, y: companionSpirit.y, a: 0.75 });
+    if (companionSpirit.trail.length > 16) companionSpirit.trail.shift();
+    companionSpirit.trail.forEach((p) => { p.a *= 0.92; });
+  }
+
+  function updateSpirits(dt) {
+    const levelIdx = state.selectedLevel;
+    const blood = LEVELS[levelIdx].blood;
+
+    villageSpirits.forEach((sp) => {
+      if (sp.cooldown > 0) sp.cooldown -= dt;
+      if (levelIdx < sp.minLevel) {
+        sp.glowBoost = 0;
+        return;
+      }
+
+      const speedBoost = blood ? 1.35 : levelIdx === 1 ? 1.15 : 1.0;
+      const oldX = sp.x;
+      sp.x = sp.baseX + Math.sin(state.time * sp.speed * speedBoost + sp.phase) * sp.driftX;
+      sp.y = sp.baseY + Math.cos(state.time * sp.speed * 1.3 * speedBoost + sp.phase) * sp.driftY;
+      sp.facing = sp.x >= oldX ? 1 : -1;
+
+      const d = Math.hypot((player.x - sp.x) * 1.3, (player.y - sp.y) * 2.2);
+      const near = state.mode === 'playing' && d < 0.18;
+      if (near) {
+        sp.facing = player.x >= sp.x ? 1 : -1;
+        sp.glowBoost += (1 - sp.glowBoost) * Math.min(1, dt * 5);
+        if (sp.cooldown <= 0) {
+          sp.cooldown = 11;
+          showWhisper(`${sp.name}: ${sp.whisper}`, blood || sp.kind === 'shade', 4.8);
+          audio.playSpiritChime(blood || sp.kind === 'shade');
+          // Spectral spark burst
+          for (let i = 0; i < 10; i++) {
+            spiritSparks.push({
+              x: sp.x,
+              y: sp.y - 0.04,
+              vx: (Math.random() - 0.5) * 0.04,
+              vy: -0.018 - Math.random() * 0.032,
+              r: 1.5 + Math.random() * 2.2,
+              alpha: 0.9,
+              crimson: blood || sp.kind === 'shade'
+            });
+          }
+        }
+      } else {
+        sp.glowBoost *= 0.94;
+      }
+    });
+
+    if (whisperTimer > 0) {
+      whisperTimer -= dt;
+      if (whisperTimer <= 0) ui.whisper.classList.add('hidden');
+    }
+  }
+
+  function drawPlayerExplorer(W, H, px, py, baseS) {
+    const t = (player.y - 0.535) / 0.48;
+    const x = player.x * W + px * (20 + t * 32);
+    const y = player.y * H + py * (10 + t * 14);
+    const s = depthScale(player.y, baseS);
+    const f = player.facing;
+
+    const stride = player.moving ? Math.sin(player.walkPhase) : 0;
+    const strideOpp = player.moving ? Math.sin(player.walkPhase + Math.PI) : 0;
+    const bob = player.moving
+      ? Math.abs(Math.sin(player.walkPhase)) * (player.sprinting ? 6 : 3.8)
+      : Math.sin(player.breathPhase) * 1.4;
+    const lean = player.moving ? (player.sprinting ? 0.14 : 0.06) : 0;
+
+    // Warm ground lantern pool on wet cobblestones
+    if (state.lanternsOn) {
+      const flick = 0.85 + Math.sin(state.time * 10.2) * 0.09 + Math.sin(state.time * 19.3) * 0.04;
+      const lx = x + f * 30 * s;
+      const pool = ctx.createRadialGradient(lx, y + 2 * s, 4 * s, lx, y + 2 * s, 118 * s * flick);
+      pool.addColorStop(0, `rgba(255, 200, 110, ${0.30 * flick})`);
+      pool.addColorStop(0.45, `rgba(230, 140, 52, ${0.12 * flick})`);
+      pool.addColorStop(1, 'rgba(200, 100, 20, 0)');
+      ctx.fillStyle = pool;
+      ctx.beginPath();
+      ctx.ellipse(lx, y + 2 * s, 120 * s * flick, 30 * s * flick, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 22, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flip horizontally by facing direction
+    ctx.scale(f, 1);
+
+    // Helper for articulated leg + boot
+    const drawLeg = (swing, dark) => {
+      const hipY = -28 - bob * 0.4;
+      const footX = swing * (player.sprinting ? 17 : 12);
+      const lift = Math.max(0, -swing * (player.sprinting ? 8 : 4.5));
+      const footY = -lift;
+      const kneeX = footX * 0.5 + 3.5;
+      const kneeY = (hipY + footY) * 0.52;
+
+      ctx.strokeStyle = dark ? '#11161e' : '#1b2330';
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY - 2);
+      ctx.stroke();
+
+      // Leather boot
+      ctx.fillStyle = dark ? '#0c0a09' : '#1a1410';
+      ctx.beginPath();
+      ctx.ellipse(footX + 3.5, footY - 1, 7.2, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    // Back leg
+    drawLeg(strideOpp, true);
+
+    // Torso pivot with lean
+    ctx.save();
+    ctx.translate(0, -30 - bob);
+    ctx.rotate(lean);
+
+    // Back arm swinging gently
+    ctx.strokeStyle = '#151c27';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.lineTo(-4 + stride * 9, -2);
+    ctx.stroke();
+
+    // Flowing crimson scarf trailing behind collar
+    ctx.save();
+    ctx.scale(f, 1); // world-space trail direction
+    ctx.strokeStyle = '#9e2330';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    player.scarfNodes.slice(1).forEach((n) => {
+      ctx.lineTo(n.ox, -25 + n.oy);
+    });
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220, 74, 86, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.restore();
+
+    // Front leg drawn below coat hem
+    ctx.save();
+    ctx.rotate(-lean);
+    ctx.translate(0, 30 + bob);
+    drawLeg(stride, false);
+    ctx.restore();
+
+    // Weathered traveler trench coat
+    const coatFlare = player.moving ? (player.sprinting ? 10 : 6) : 2;
+    ctx.fillStyle = '#1e2836';
+    ctx.beginPath();
+    ctx.moveTo(-9, -28);
+    ctx.lineTo(9, -28);
+    ctx.lineTo(13 + coatFlare * 0.2, 6);
+    ctx.quadraticCurveTo(0, 9, -15 - coatFlare, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle moonlight rim on coat shoulder/front
+    ctx.strokeStyle = 'rgba(168, 198, 232, 0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(8, -28);
+    ctx.lineTo(12, 4);
+    ctx.stroke();
+
+    // Leather belt & satchel strap
+    ctx.fillStyle = '#332419';
+    ctx.fillRect(-10, -8, 20, 3.5);
+    ctx.strokeStyle = '#402c1e';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-6, -27);
+    ctx.lineTo(7, -8);
+    ctx.stroke();
+
+    // Crimson scarf collar wrap
+    ctx.fillStyle = '#a82534';
+    ctx.beginPath();
+    ctx.ellipse(0, -27, 9.5, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#d9bea5';
+    ctx.beginPath();
+    ctx.arc(1, -37, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle dark eye / shadow under brim
+    ctx.fillStyle = '#1b1a1c';
+    ctx.beginPath();
+    ctx.arc(4.8, -36.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wide-brimmed traveler's hat
+    ctx.fillStyle = '#12151c';
+    ctx.beginPath();
+    ctx.ellipse(0, -42, 16, 4.2, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -42);
+    ctx.lineTo(-6, -54);
+    ctx.quadraticCurveTo(0, -56, 6.5, -53);
+    ctx.lineTo(8.5, -42);
+    ctx.closePath();
+    ctx.fill();
+    // Hat band
+    ctx.fillStyle = '#6c222a';
+    ctx.fillRect(-7.5, -45, 15, 2.5);
+
+    // Front arm holding brass lantern forward
+    ctx.strokeStyle = '#243041';
+    ctx.lineWidth = 6.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(4, -22);
+    ctx.lineTo(18, -12 + Math.sin(player.walkPhase) * (player.moving ? 2.5 : 0.4));
+    ctx.stroke();
+
+    // Swinging warm lantern in hand
+    const handX = 20;
+    const handY = -12 + Math.sin(player.walkPhase) * (player.moving ? 2.5 : 0.4);
+    ctx.save();
+    ctx.translate(handX, handY);
+    ctx.rotate(player.lanternSwing);
+
+    // Handle & glow
+    ctx.strokeStyle = '#181a20';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 7);
+    ctx.stroke();
+
+    if (state.lanternsOn) {
+      const flick = 0.85 + Math.sin(state.time * 12.1) * 0.1;
+      const g = ctx.createRadialGradient(0, 14, 2, 0, 14, 58 * flick);
+      g.addColorStop(0, `rgba(255, 224, 148, ${0.65 * flick})`);
+      g.addColorStop(0.35, `rgba(240, 154, 62, ${0.26 * flick})`);
+      g.addColorStop(1, 'rgba(220, 110, 25, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 14, 58 * flick, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#1b1d22';
+    ctx.fillRect(-5, 7, 10, 3);
+    ctx.fillRect(-4.5, 19, 9, 3);
+    ctx.fillStyle = state.lanternsOn ? '#ffe194' : '#2c3240';
+    ctx.fillRect(-3.8, 10, 7.6, 9);
+    ctx.restore();
+
+    ctx.restore(); // torso pivot
+    ctx.restore(); // player root
+  }
+
+  function drawCompanionSpirit(W, H, px, py, baseS) {
+    const blood = LEVELS[state.selectedLevel].blood;
+    const t = (companionSpirit.y - 0.535) / 0.48;
+    const x = companionSpirit.x * W + px * (20 + t * 32);
+    const y = companionSpirit.y * H + py * (10 + t * 14);
+    const s = depthScale(Math.max(0.62, player.y), baseS) * 0.8;
+
+    // Soft ribbon tail trail
+    companionSpirit.trail.forEach((pt, idx) => {
+      const tx = pt.x * W + px * (20 + t * 32);
+      const ty = pt.y * H + py * (10 + t * 14);
+      const r = (2 + (idx / companionSpirit.trail.length) * 6.5) * s;
+      ctx.fillStyle = blood
+        ? `rgba(240, 148, 156, ${pt.a * 0.16})`
+        : `rgba(148, 226, 245, ${pt.a * 0.18})`;
+      ctx.beginPath();
+      ctx.arc(tx, ty, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    const pulse = 0.86 + Math.sin(companionSpirit.phase * 1.4) * 0.14;
+    const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, 36 * pulse);
+    if (blood) {
+      halo.addColorStop(0, 'rgba(255, 210, 214, 0.7)');
+      halo.addColorStop(0.45, 'rgba(218, 92, 108, 0.28)');
+      halo.addColorStop(1, 'rgba(180, 40, 60, 0)');
+    } else {
+      halo.addColorStop(0, 'rgba(220, 250, 255, 0.75)');
+      halo.addColorStop(0.45, 'rgba(116, 206, 232, 0.28)');
+      halo.addColorStop(1, 'rgba(60, 140, 180, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 36 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hooded miniature spirit cloak
+    ctx.fillStyle = blood ? 'rgba(255, 212, 216, 0.82)' : 'rgba(214, 244, 255, 0.84)';
+    ctx.beginPath();
+    ctx.arc(0, -4, 9, Math.PI, 0);
+    ctx.quadraticCurveTo(10, 10, 4, 15 + Math.sin(companionSpirit.phase * 2) * 3);
+    ctx.quadraticCurveTo(0, 11, -5, 16 - Math.sin(companionSpirit.phase * 2) * 3);
+    ctx.quadraticCurveTo(-10, 10, -9, -4);
+    ctx.fill();
+
+    // Cute eerie glowing eyes facing toward player direction
+    ctx.fillStyle = blood ? '#75101a' : '#122c3c';
+    ctx.beginPath();
+    ctx.arc(-2.5 + player.facing * 1.4, -4, 1.5, 0, Math.PI * 2);
+    ctx.arc(2.8 + player.facing * 1.4, -4, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawVillageSpirit(sp, W, H, px, py, baseS) {
+    if (state.selectedLevel < sp.minLevel) return;
+    const t = (sp.y - 0.535) / 0.48;
+    const x = sp.x * W + px * (20 + t * 32);
+    const hover = Math.sin(state.time * 2.2 + sp.phase) * 7;
+    const y = sp.y * H + py * (10 + t * 14) + hover;
+    const s = depthScale(sp.y, baseS);
+    const blood = LEVELS[state.selectedLevel].blood || sp.kind === 'shade';
+    const alpha = (0.48 + Math.sin(state.time * 1.5 + sp.phase) * 0.14 + sp.glowBoost * 0.34);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sp.facing * s, s);
+
+    // Outer spectral aura
+    const aura = ctx.createRadialGradient(0, -34, 6, 0, -34, 58 + sp.glowBoost * 24);
+    if (blood) {
+      aura.addColorStop(0, `rgba(232, 74, 92, ${0.34 * alpha})`);
+      aura.addColorStop(0.55, `rgba(148, 28, 42, ${0.14 * alpha})`);
+      aura.addColorStop(1, 'rgba(90, 10, 20, 0)');
+    } else {
+      aura.addColorStop(0, `rgba(148, 224, 242, ${0.34 * alpha})`);
+      aura.addColorStop(0.55, `rgba(76, 152, 182, ${0.14 * alpha})`);
+      aura.addColorStop(1, 'rgba(40, 90, 120, 0)');
+    }
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -34, 58 + sp.glowBoost * 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flowing spectral silhouette body
+    const tall = sp.kind === 'watchman' || sp.kind === 'wraith' ? 1.18 : 0.96;
+    ctx.scale(1, tall);
+    ctx.fillStyle = blood
+      ? `rgba(224, 108, 118, ${alpha * 0.58})`
+      : `rgba(182, 226, 240, ${alpha * 0.58})`;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -68);
+    ctx.quadraticCurveTo(16, -54, 17, -14);
+    const wave = Math.sin(state.time * 3.1 + sp.phase) * 5;
+    ctx.quadraticCurveTo(12, 2 + wave, 6, -4);
+    ctx.quadraticCurveTo(0, 6 - wave, -7, -3);
+    ctx.quadraticCurveTo(-14, 4 + wave, -17, -16);
+    ctx.quadraticCurveTo(-16, -52, 0, -68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner bright core veil
+    ctx.fillStyle = blood
+      ? `rgba(255, 204, 208, ${alpha * 0.42})`
+      : `rgba(232, 250, 255, ${alpha * 0.42})`;
+    ctx.beginPath();
+    ctx.ellipse(0, -48, 8, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Phantom eyes
+    ctx.fillStyle = blood ? '#ff2c40' : '#f2fbff';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(-2.5, -52, 1.8, 0, Math.PI * 2);
+    ctx.arc(3.8, -52, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Watchman holds a cold phantom lantern
+    if (sp.kind === 'watchman') {
+      const lx = 22;
+      const ly = -28;
+      ctx.fillStyle = blood ? 'rgba(255, 90, 102, 0.75)' : 'rgba(138, 232, 250, 0.78)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(200, 235, 245, 0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(10, -34);
+      ctx.lineTo(lx, ly - 4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawStepAndSpiritParticles(W, H, dt, px, py) {
+    // Boot dust / mist puffs
+    for (let i = stepPuffs.length - 1; i >= 0; i--) {
+      const p = stepPuffs[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += 12 * dt;
+      p.alpha -= 0.48 * dt;
+      if (p.alpha <= 0) {
+        stepPuffs.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = `rgba(170, 186, 202, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x * W + px * 38, p.y * H + py * 18, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Spectral sparks released when player nears a spirit
+    for (let i = spiritSparks.length - 1; i >= 0; i--) {
+      const s = spiritSparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.alpha -= 0.55 * dt;
+      if (s.alpha <= 0) {
+        spiritSparks.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = s.crimson
+        ? `rgba(255, 130, 142, ${s.alpha})`
+        : `rgba(178, 242, 255, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x * W + px * 32, s.y * H + py * 14, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // Winding road center X at normalized vertical t (0 = horizon, 1 = bottom foreground)
   function roadCenterX(t) {
@@ -1206,8 +1904,25 @@
     drawSwingingLantern(-24 * S, -110 * S, S * 0.95, 2.6);
     ctx.restore();
 
+    // Update explorer character & spirits
+    updatePlayer(dt);
+    updateSpirits(dt);
+
     // 9. Weeds along fences & road edges
     drawWeeds(W, H, px, py);
+
+    // 9.5 Depth-sorted Player Explorer & Character Spirits
+    const actors = [
+      { y: player.y, draw: () => drawPlayerExplorer(W, H, px, py, S) },
+      { y: companionSpirit.y + 0.01, draw: () => drawCompanionSpirit(W, H, px, py, S) },
+      ...villageSpirits.map((sp) => ({
+        y: sp.y,
+        draw: () => drawVillageSpirit(sp, W, H, px, py, S)
+      }))
+    ];
+    actors.sort((a, b) => a.y - b.y);
+    actors.forEach((a) => a.draw());
+    drawStepAndSpiritParticles(W, H, dt, px, py);
 
     // 10. Foreground framing gnarled dead oaks
     drawDeadTree(W * -0.015 + px * 54, H * 1.02 + py * 20, 128 * S, -Math.PI / 2 + 0.38, 5, 7.1, '#080b10', 0.022);
@@ -1360,6 +2075,10 @@
   ui.btnHide.addEventListener('click', toggleUI);
 
   window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
     if (e.repeat) return;
     if (e.code === 'Escape') {
       if (!ui.levelsModal.classList.contains('hidden')) closeLevels();
@@ -1370,6 +2089,10 @@
     else if (e.code === 'KeyT') triggerLightning();
     else if (e.code === 'KeyM') toggleAudio();
     else if (e.code === 'KeyH') toggleUI();
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
   });
 
   applyLevel(0);
