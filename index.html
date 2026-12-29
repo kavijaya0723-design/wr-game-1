@@ -99,7 +99,8 @@
 
           <div class="key-list">
             <div class="key-row"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span><span>Explore &amp; walk through the village</span></div>
-            <div class="key-row"><span class="keys"><kbd>E</kbd></span><span>Investigate nearby house / gate</span></div>
+            <div class="key-row"><span class="keys"><kbd>E</kbd></span><span>Investigate house / collect nearby clue</span></div>
+            <div class="key-row"><span class="keys"><kbd>I</kbd></span><span>Toggle Clues Inventory panel</span></div>
             <div class="key-row"><span class="keys"><kbd>Shift</kbd></span><span>Sprint (faster stride &amp; scarf trail)</span></div>
             <div class="key-row"><span class="keys"><kbd>Mouse</kbd></span><span>Subtle parallax camera look</span></div>
             <div class="key-row"><span class="keys"><kbd>G</kbd></span><span>Cycle Fog density (Low / Medium / Heavy)</span></div>
@@ -128,10 +129,30 @@
           <p id="house-modal-clue" class="house-clue"></p>
         </div>
         <div class="modal-actions">
+          <button id="btn-take-house-clue" class="menu-btn primary compact hidden">COLLECT CLUE</button>
           <button id="btn-close-house" class="menu-btn compact">CLOSE [E / ESC]</button>
         </div>
       </div>
     </div>
+
+    <!-- Clues Inventory HUD Button & Panel -->
+    <button id="btn-inventory-toggle" class="inventory-badge hidden" title="Toggle Clues Inventory (I)">
+      <span>✦ CLUES</span>
+      <strong id="clue-counter">0 / 6</strong>
+    </button>
+
+    <aside id="inventory-panel" class="inventory-panel hidden" aria-label="Collected Clues">
+      <div class="inv-header">
+        <div>
+          <p class="eyebrow">JOURNAL</p>
+          <h3>Collected Clues</h3>
+        </div>
+        <button id="btn-close-inventory" class="ctrl-btn subtle" title="Close Inventory (I)">✕</button>
+      </div>
+      <div id="inventory-list" class="inventory-list">
+        <p class="inv-empty">No clues collected yet. Explore the village and press <strong>E</strong> near glowing items or houses.</p>
+      </div>
+    </aside>
 
     <!-- Spirit whisper toast -->
     <div id="whisper-toast" class="whisper-toast hidden" aria-live="polite"></div>

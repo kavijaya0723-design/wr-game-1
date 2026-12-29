@@ -34,6 +34,12 @@
     houseDesc: document.getElementById('house-modal-desc'),
     houseClue: document.getElementById('house-modal-clue'),
     btnCloseHouse: document.getElementById('btn-close-house'),
+    btnTakeHouseClue: document.getElementById('btn-take-house-clue'),
+    btnInventoryToggle: document.getElementById('btn-inventory-toggle'),
+    clueCounter: document.getElementById('clue-counter'),
+    inventoryPanel: document.getElementById('inventory-panel'),
+    inventoryList: document.getElementById('inventory-list'),
+    btnCloseInventory: document.getElementById('btn-close-inventory'),
     btnBackMenu: document.getElementById('btn-back-menu'),
     whisper: document.getElementById('whisper-toast'),
     btnFog: document.getElementById('btn-fog'),
@@ -2421,8 +2427,9 @@
     updatePlayer(dt);
     updateSpirits(dt);
 
-    // 9. Weeds along fences & road edges
+    // 9. Weeds along fences & road edges + glowing collectible world clues
     drawWeeds(W, H, px, py);
+    drawWorldClues(W, H, px, py, S);
 
     // 9.5 Depth-sorted Player Explorer & Character Spirits
     const actors = [
@@ -2535,9 +2542,174 @@
     return best;
   }
 
+  // World-space glowing clues placed around the houses & grounds
+  const WORLD_CLUES = [
+    {
+      id: 'clue_cart',
+      name: 'Bloodstained Letter',
+      icon: '✉',
+      location: 'Broken Cart',
+      x: 0.235,
+      y: 0.745,
+      note: '“Do not trust the lanterns when the wind stops.”'
+    },
+    {
+      id: 'clue_well',
+      name: 'Rusted Iron Key',
+      icon: '⚷',
+      location: 'Wishing Well',
+      x: 0.825,
+      y: 0.72,
+      note: 'An ornate chapel key pulled damp from the well rope.'
+    },
+    {
+      id: 'clue_shrine',
+      name: 'Black Wax Seal',
+      icon: '✦',
+      location: 'Roadside Shrine',
+      x: 0.388,
+      y: 0.798,
+      note: 'Stamped with the crest of Oakhaven’s missing priest.'
+    }
+  ];
+
+  // Hidden clues discovered inside the abandoned houses
+  const HOUSE_CLUES = {
+    cottage: {
+      id: 'clue_cottage',
+      name: 'Torn Sketch',
+      icon: '◈',
+      location: "Woodcutter's Cottage",
+      note: 'A charcoal drawing of three shadows beneath the iron arch.'
+    },
+    manor: {
+      id: 'clue_manor',
+      name: 'Lady Blackwood’s Diary',
+      icon: '🕮',
+      location: 'Old Blackwood Manor',
+      note: '“Never answer when the chapel bell strikes thirteen.”'
+    },
+    tavern: {
+      id: 'clue_tavern',
+      name: 'Tavern Ledger',
+      icon: '⍥',
+      location: 'Hollow Lantern Tavern',
+      note: 'Every page after October 1894 is scratched out in ink.'
+    }
+  };
+
+  const collectedClues = [];
+  const collectedClueIds = new Set();
+  let activeHouse = null;
+  const TOTAL_CLUES = WORLD_CLUES.length + Object.keys(HOUSE_CLUES).length;
+
+  function renderInventory() {
+    ui.clueCounter.textContent = `${collectedClues.length} / ${TOTAL_CLUES}`;
+    if (collectedClues.length === 0) {
+      ui.inventoryList.innerHTML = '<p class="inv-empty">No clues collected yet. Explore the village and press <strong>E</strong> near glowing items or houses.</p>';
+      return;
+    }
+    ui.inventoryList.innerHTML = collectedClues.map((c) => `
+      <div class="inv-item">
+        <div class="inv-icon">${c.icon}</div>
+        <div class="inv-info">
+          <h4>${c.name}</h4>
+          <span class="inv-loc">${c.location}</span>
+          <p>${c.note}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function collectClue(clue) {
+    if (!clue || collectedClueIds.has(clue.id)) return false;
+    collectedClueIds.add(clue.id);
+    collectedClues.push(clue);
+    renderInventory();
+    audio.playSpiritChime(false);
+    showWhisper(`Clue collected: ${clue.name} (${collectedClues.length}/${TOTAL_CLUES})`, false, 3.6);
+    if (collectedClues.length === TOTAL_CLUES) {
+      showWhisper('All 6 clues gathered! The mystery of Oakhaven is revealed.', false, 5.5);
+    }
+    return true;
+  }
+
+  function getNearestWorldClue() {
+    if (state.mode !== 'playing') return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const c of WORLD_CLUES) {
+      if (collectedClueIds.has(c.id)) continue;
+      const d = Math.hypot((player.x - c.x) * 1.15, (player.y - c.y) * 1.8);
+      if (d < 0.11 && d < bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  function drawWorldClues(W, H, px, py, S) {
+    WORLD_CLUES.forEach((c, i) => {
+      if (collectedClueIds.has(c.id)) return;
+      const bob = Math.sin(state.time * 3.2 + i * 1.7) * 5;
+      const x = c.x * W + px * 35;
+      const y = c.y * H + py * 16 + bob;
+      const r = 22 * S;
+      const glow = ctx.createRadialGradient(x, y - 10 * S, 2, x, y - 10 * S, r);
+      glow.addColorStop(0, 'rgba(255, 224, 148, 0.72)');
+      glow.addColorStop(0.5, 'rgba(229, 178, 86, 0.25)');
+      glow.addColorStop(1, 'rgba(229, 178, 86, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y - 10 * S, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3cf';
+      ctx.font = `bold ${Math.max(14, 18 * S)}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(c.icon, x, y - 10 * S);
+    });
+  }
+
+  function toggleInventory() {
+    if (state.mode !== 'playing') return;
+    ui.inventoryPanel.classList.toggle('hidden');
+  }
+
   function drawHousePrompt(W, H, px, py) {
+    if (!ui.houseModal.classList.contains('hidden')) return;
+
+    const worldClue = getNearestWorldClue();
+    if (worldClue) {
+      const bob = Math.sin(state.time * 4.2) * 3.5;
+      const sx = worldClue.x * W + px * 35;
+      const sy = worldClue.y * H + py * 16 - 38 + bob;
+      const label = `[E] Collect ${worldClue.name}`;
+      ctx.save();
+      ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+      const pw = ctx.measureText(label).width + 24;
+      const ph = 30;
+      const rx = Math.max(12, Math.min(W - pw - 12, sx - pw / 2));
+      const ry = Math.max(12, sy - ph / 2);
+      ctx.fillStyle = 'rgba(18, 14, 8, 0.9)';
+      ctx.strokeStyle = 'rgba(245, 206, 118, 0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, pw, ph, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffe9b2';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, rx + pw / 2, ry + ph / 2 + 0.5);
+      ctx.restore();
+      return;
+    }
+
     const house = getNearestHouse();
-    if (!house || !ui.houseModal.classList.contains('hidden')) return;
+    if (!house) return;
 
     const bob = Math.sin(state.time * 3.8) * 3.5;
     const sx = house.x * W + px * 30;
@@ -2569,17 +2741,28 @@
   }
 
   function openHouseModal(house) {
+    activeHouse = house;
     investigatedIds.add(house.id);
     ui.houseEyebrow.textContent = house.eyebrow;
     ui.houseTitle.textContent = house.name;
     ui.houseDesc.textContent = house.desc;
     ui.houseClue.textContent = house.clue;
+
+    const hClue = HOUSE_CLUES[house.id];
+    if (hClue && !collectedClueIds.has(hClue.id)) {
+      ui.btnTakeHouseClue.textContent = `COLLECT: ${hClue.name}`;
+      ui.btnTakeHouseClue.classList.remove('hidden');
+    } else {
+      ui.btnTakeHouseClue.classList.add('hidden');
+    }
+
     ui.houseModal.classList.remove('hidden');
     clearKeys();
     audio.playSpiritChime(LEVELS[state.selectedLevel].blood);
   }
 
   function closeHouseModal() {
+    activeHouse = null;
     ui.houseModal.classList.add('hidden');
   }
 
@@ -2643,7 +2826,9 @@
     state.uiHidden = false;
     ui.menu.classList.add('hidden');
     ui.controls.classList.remove('hidden');
+    ui.btnInventoryToggle.classList.remove('hidden');
     ui.hint.classList.add('hidden');
+    renderInventory();
     showLevelBanner();
     if (LEVELS[state.selectedLevel].blood) triggerLightning();
   }
@@ -2655,6 +2840,8 @@
     state.uiHidden = false;
     ui.banner.classList.add('hidden');
     ui.controls.classList.add('hidden');
+    ui.btnInventoryToggle.classList.add('hidden');
+    ui.inventoryPanel.classList.add('hidden');
     ui.hint.classList.add('hidden');
     ui.menu.classList.remove('hidden');
   }
@@ -2709,6 +2896,14 @@
     if (e.target === ui.instructionsModal) closeInstructions();
   });
   ui.btnCloseHouse.addEventListener('click', closeHouseModal);
+  ui.btnTakeHouseClue.addEventListener('click', () => {
+    if (activeHouse && HOUSE_CLUES[activeHouse.id]) {
+      collectClue(HOUSE_CLUES[activeHouse.id]);
+      ui.btnTakeHouseClue.classList.add('hidden');
+    }
+  });
+  ui.btnInventoryToggle.addEventListener('click', toggleInventory);
+  ui.btnCloseInventory.addEventListener('click', () => ui.inventoryPanel.classList.add('hidden'));
   ui.houseModal.addEventListener('click', (e) => {
     if (e.target === ui.houseModal) closeHouseModal();
   });
@@ -2729,15 +2924,28 @@
     if (e.repeat) return;
     if (e.code === 'Escape') {
       if (!ui.houseModal.classList.contains('hidden')) closeHouseModal();
+      else if (!ui.inventoryPanel.classList.contains('hidden')) ui.inventoryPanel.classList.add('hidden');
       else if (!ui.levelsModal.classList.contains('hidden')) closeLevels();
       else if (!ui.instructionsModal.classList.contains('hidden')) closeInstructions();
       else if (state.mode === 'playing') returnToMenu();
+    } else if (e.code === 'KeyI') {
+      toggleInventory();
     } else if (e.code === 'KeyE') {
       if (!ui.houseModal.classList.contains('hidden')) {
-        closeHouseModal();
+        if (activeHouse && HOUSE_CLUES[activeHouse.id] && !collectedClueIds.has(HOUSE_CLUES[activeHouse.id].id)) {
+          collectClue(HOUSE_CLUES[activeHouse.id]);
+          ui.btnTakeHouseClue.classList.add('hidden');
+        } else {
+          closeHouseModal();
+        }
       } else if (state.mode === 'playing') {
-        const house = getNearestHouse();
-        if (house) openHouseModal(house);
+        const clue = getNearestWorldClue();
+        if (clue) {
+          collectClue(clue);
+        } else {
+          const house = getNearestHouse();
+          if (house) openHouseModal(house);
+        }
       }
     } else if (e.code === 'KeyG') cycleFog();
     else if (e.code === 'KeyL') toggleLanterns();
