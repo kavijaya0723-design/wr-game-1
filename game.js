@@ -8,15 +8,78 @@
   const ctx = canvas.getContext('2d');
 
   const ui = {
-    title: document.getElementById('title-overlay'),
+    menu: document.getElementById('main-menu'),
+    levelsModal: document.getElementById('levels-modal'),
+    instructionsModal: document.getElementById('instructions-modal'),
+    bloodTint: document.getElementById('blood-tint'),
+    selectedLevelName: document.getElementById('selected-level-name'),
+    levelCards: Array.from(document.querySelectorAll('.level-card')),
+    banner: document.getElementById('level-banner'),
+    bannerEyebrow: document.getElementById('banner-eyebrow'),
+    bannerTitle: document.getElementById('banner-title'),
     controls: document.getElementById('controls-bar'),
     hint: document.getElementById('ui-hint'),
+    btnStart: document.getElementById('btn-start'),
+    btnLevels: document.getElementById('btn-levels'),
+    btnInstructions: document.getElementById('btn-instructions'),
+    btnMenuAudio: document.getElementById('btn-menu-audio'),
+    menuAudioDot: document.getElementById('menu-audio-dot'),
+    menuAudioLabel: document.getElementById('menu-audio-label'),
+    btnPlaySelected: document.getElementById('btn-play-selected'),
+    btnCloseLevels: document.getElementById('btn-close-levels'),
+    btnCloseInstructions: document.getElementById('btn-close-instructions'),
+    btnBackMenu: document.getElementById('btn-back-menu'),
     btnFog: document.getElementById('btn-fog'),
     btnLanterns: document.getElementById('btn-lanterns'),
     btnLightning: document.getElementById('btn-lightning'),
     btnAudio: document.getElementById('btn-audio'),
     btnHide: document.getElementById('btn-hide-ui')
   };
+
+  const LEVELS = [
+    {
+      numeral: 'I',
+      name: 'Forgotten Road',
+      fogIndex: 1,
+      lightningMin: 12,
+      lightningSpread: 14,
+      cloudSpeedMult: 1.0,
+      fogTint: '176, 198, 218',
+      fogTintMid: '128, 152, 178',
+      moonCore: '#f3f6fb',
+      moonMid: '#cbd6e6',
+      moonEdge: '#8ea1ba',
+      blood: false
+    },
+    {
+      numeral: 'II',
+      name: 'Hollow Manor',
+      fogIndex: 2,
+      lightningMin: 4.5,
+      lightningSpread: 6,
+      cloudSpeedMult: 1.65,
+      fogTint: '164, 182, 206',
+      fogTintMid: '108, 128, 154',
+      moonCore: '#dce6f5',
+      moonMid: '#9eb2cc',
+      moonEdge: '#667a94',
+      blood: false
+    },
+    {
+      numeral: 'III',
+      name: 'Blood Chapel',
+      fogIndex: 2,
+      lightningMin: 5.5,
+      lightningSpread: 7,
+      cloudSpeedMult: 1.9,
+      fogTint: '214, 132, 138',
+      fogTintMid: '148, 66, 74',
+      moonCore: '#ffe2dc',
+      moonMid: '#e07a78',
+      moonEdge: '#9e2e36',
+      blood: true
+    }
+  ];
 
   const FOG_LEVELS = [
     { name: 'Low', mult: 0.48 },
@@ -28,6 +91,8 @@
     w: 1280,
     h: 720,
     time: 0,
+    mode: 'menu', // 'menu' | 'playing'
+    selectedLevel: 0,
     fogIndex: 1,
     lanternsOn: true,
     uiHidden: false,
@@ -255,12 +320,20 @@
   // DRAWING HELPERS
   // =========================================================================
   function drawSky(W, H, px, py) {
+    const level = LEVELS[state.selectedLevel];
     const flash = state.lightning;
     const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
-    grad.addColorStop(0, flash > 0.05 ? '#1b2840' : '#050811');
-    grad.addColorStop(0.45, flash > 0.05 ? '#263752' : '#0d1524');
-    grad.addColorStop(0.82, flash > 0.05 ? '#354963' : '#182434');
-    grad.addColorStop(1, flash > 0.05 ? '#485d76' : '#243140');
+    if (level.blood) {
+      grad.addColorStop(0, flash > 0.05 ? '#36131c' : '#0a0408');
+      grad.addColorStop(0.45, flash > 0.05 ? '#4c1b26' : '#1d0b12');
+      grad.addColorStop(0.82, flash > 0.05 ? '#662632' : '#31131b');
+      grad.addColorStop(1, flash > 0.05 ? '#78343d' : '#401b22');
+    } else {
+      grad.addColorStop(0, flash > 0.05 ? '#1b2840' : '#050811');
+      grad.addColorStop(0.45, flash > 0.05 ? '#263752' : '#0d1524');
+      grad.addColorStop(0.82, flash > 0.05 ? '#354963' : '#182434');
+      grad.addColorStop(1, flash > 0.05 ? '#485d76' : '#243140');
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
@@ -279,19 +352,26 @@
     const mr = Math.min(W, H) * 0.075;
 
     const halo = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4.8);
-    halo.addColorStop(0, 'rgba(215, 230, 250, 0.36)');
-    halo.addColorStop(0.28, 'rgba(148, 178, 212, 0.16)');
-    halo.addColorStop(0.6, 'rgba(72, 102, 138, 0.06)');
-    halo.addColorStop(1, 'rgba(10, 18, 30, 0)');
+    if (level.blood) {
+      halo.addColorStop(0, 'rgba(235, 92, 92, 0.42)');
+      halo.addColorStop(0.28, 'rgba(176, 46, 56, 0.22)');
+      halo.addColorStop(0.6, 'rgba(110, 22, 32, 0.09)');
+      halo.addColorStop(1, 'rgba(22, 6, 10, 0)');
+    } else {
+      halo.addColorStop(0, 'rgba(215, 230, 250, 0.36)');
+      halo.addColorStop(0.28, 'rgba(148, 178, 212, 0.16)');
+      halo.addColorStop(0.6, 'rgba(72, 102, 138, 0.06)');
+      halo.addColorStop(1, 'rgba(10, 18, 30, 0)');
+    }
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(mx, my, mr * 4.8, 0, Math.PI * 2);
     ctx.fill();
 
     const moonGrad = ctx.createRadialGradient(mx - mr * 0.25, my - mr * 0.25, mr * 0.1, mx, my, mr);
-    moonGrad.addColorStop(0, '#f3f6fb');
-    moonGrad.addColorStop(0.7, '#cbd6e6');
-    moonGrad.addColorStop(1, '#8ea1ba');
+    moonGrad.addColorStop(0, level.moonCore);
+    moonGrad.addColorStop(0.7, level.moonMid);
+    moonGrad.addColorStop(1, level.moonEdge);
     ctx.fillStyle = moonGrad;
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
@@ -312,7 +392,7 @@
 
     // Storm clouds drifting across moon
     clouds.forEach((c) => {
-      const cx = (((c.x + state.time * c.speed) % 1.55) - 0.25) * W + px * 16;
+      const cx = (((c.x + state.time * c.speed * level.cloudSpeedMult) % 1.55) - 0.25) * W + px * 16;
       const cy = c.y * H + py * 8;
       const cw = c.w * W;
       const ch = c.h * H;
@@ -925,19 +1005,20 @@
   }
 
   function drawFogLayer(layer, W, H, px, py) {
+    const level = LEVELS[state.selectedLevel];
     const mult = FOG_LEVELS[state.fogIndex].mult;
     fogBanks.forEach((f) => {
       if (f.layer !== layer) return;
       const depth = layer === 'back' ? 18 : layer === 'mid' ? 30 : 48;
-      const fx = ((((f.x + state.time * f.speed) % 1.6) + 1.6) % 1.6 - 0.3) * W + px * depth;
+      const fx = ((((f.x + state.time * f.speed * level.cloudSpeedMult) % 1.6) + 1.6) % 1.6 - 0.3) * W + px * depth;
       const fy = f.y * H + py * (depth * 0.35);
       const fw = f.w * W;
       const fh = f.h * H;
       const a = Math.min(0.46, f.alpha * mult);
       const g = ctx.createRadialGradient(fx, fy, fw * 0.08, fx, fy, fw * 0.6);
-      g.addColorStop(0, `rgba(176, 198, 218, ${a})`);
-      g.addColorStop(0.55, `rgba(128, 152, 178, ${a * 0.45})`);
-      g.addColorStop(1, 'rgba(90, 114, 138, 0)');
+      g.addColorStop(0, `rgba(${level.fogTint}, ${a})`);
+      g.addColorStop(0.55, `rgba(${level.fogTintMid}, ${a * 0.45})`);
+      g.addColorStop(1, `rgba(${level.fogTintMid}, 0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(fx, fy, fw * 0.65, fh, 0, 0, Math.PI * 2);
@@ -946,8 +1027,8 @@
 
     if (layer === 'front') {
       const groundHaze = ctx.createLinearGradient(0, H * 0.68, 0, H);
-      groundHaze.addColorStop(0, 'rgba(130, 154, 178, 0)');
-      groundHaze.addColorStop(1, `rgba(124, 148, 172, ${Math.min(0.32, 0.14 * mult)})`);
+      groundHaze.addColorStop(0, `rgba(${level.fogTintMid}, 0)`);
+      groundHaze.addColorStop(1, `rgba(${level.fogTintMid}, ${Math.min(0.32, 0.14 * mult)})`);
       ctx.fillStyle = groundHaze;
       ctx.fillRect(0, H * 0.68, W, H * 0.32);
     }
@@ -1008,10 +1089,11 @@
     state.parallaxX += (state.targetParallaxX - state.parallaxX) * Math.min(1, dt * 4);
     state.parallaxY += (state.targetParallaxY - state.parallaxY) * Math.min(1, dt * 4);
 
-    // Random ambient lightning
+    // Random ambient lightning scaled by selected level mood
+    const level = LEVELS[state.selectedLevel];
     state.nextLightning -= dt;
     if (state.nextLightning <= 0) {
-      state.nextLightning = 12 + Math.random() * 14;
+      state.nextLightning = level.lightningMin + Math.random() * level.lightningSpread;
       triggerLightning();
     }
     if (state.thunderDelay >= 0) {
@@ -1154,6 +1236,72 @@
     state.targetParallaxY = (e.clientY / window.innerHeight - 0.5) * 1.1;
   });
 
+  function applyLevel(idx) {
+    state.selectedLevel = idx;
+    const lvl = LEVELS[idx];
+    state.fogIndex = lvl.fogIndex;
+    state.nextLightning = lvl.lightningMin * 0.6 + Math.random() * 3;
+    ui.selectedLevelName.textContent = `${lvl.numeral} · ${lvl.name}`;
+    ui.btnFog.textContent = `Fog: ${FOG_LEVELS[state.fogIndex].name}`;
+    ui.bloodTint.classList.toggle('active', lvl.blood);
+
+    ui.levelCards.forEach((card) => {
+      const isSelected = Number(card.dataset.level) === idx;
+      card.classList.toggle('selected', isSelected);
+      const label = card.querySelector('.level-state');
+      if (label) label.textContent = isSelected ? 'Selected' : 'Select';
+    });
+  }
+
+  function showLevelBanner() {
+    const lvl = LEVELS[state.selectedLevel];
+    ui.bannerEyebrow.textContent = `LEVEL ${lvl.numeral}`;
+    ui.bannerTitle.textContent = lvl.name;
+    ui.banner.classList.remove('hidden');
+    ui.banner.style.animation = 'none';
+    void ui.banner.offsetWidth;
+    ui.banner.style.animation = '';
+  }
+
+  function openLevels() {
+    ui.levelsModal.classList.remove('hidden');
+  }
+
+  function closeLevels() {
+    ui.levelsModal.classList.add('hidden');
+  }
+
+  function openInstructions() {
+    ui.instructionsModal.classList.remove('hidden');
+  }
+
+  function closeInstructions() {
+    ui.instructionsModal.classList.add('hidden');
+  }
+
+  function startGame() {
+    closeLevels();
+    closeInstructions();
+    state.mode = 'playing';
+    state.uiHidden = false;
+    ui.menu.classList.add('hidden');
+    ui.controls.classList.remove('hidden');
+    ui.hint.classList.add('hidden');
+    showLevelBanner();
+    if (LEVELS[state.selectedLevel].blood) triggerLightning();
+  }
+
+  function returnToMenu() {
+    closeLevels();
+    closeInstructions();
+    state.mode = 'menu';
+    state.uiHidden = false;
+    ui.banner.classList.add('hidden');
+    ui.controls.classList.add('hidden');
+    ui.hint.classList.add('hidden');
+    ui.menu.classList.remove('hidden');
+  }
+
   function cycleFog() {
     state.fogIndex = (state.fogIndex + 1) % FOG_LEVELS.length;
     ui.btnFog.textContent = `Fog: ${FOG_LEVELS[state.fogIndex].name}`;
@@ -1169,15 +1317,42 @@
     const on = audio.toggle();
     ui.btnAudio.textContent = `Wind: ${on ? 'On' : 'Off'}`;
     ui.btnAudio.classList.toggle('active', on);
+    ui.menuAudioDot.classList.toggle('on', on);
+    ui.menuAudioLabel.textContent = `Ambient Wind: ${on ? 'On' : 'Off'}`;
   }
 
   function toggleUI() {
+    if (state.mode !== 'playing') return;
     state.uiHidden = !state.uiHidden;
-    ui.title.classList.toggle('hidden', state.uiHidden);
     ui.controls.classList.toggle('hidden', state.uiHidden);
     ui.hint.classList.toggle('hidden', !state.uiHidden);
   }
 
+  // Menu & Modal listeners
+  ui.btnStart.addEventListener('click', startGame);
+  ui.btnLevels.addEventListener('click', openLevels);
+  ui.btnInstructions.addEventListener('click', openInstructions);
+  ui.btnMenuAudio.addEventListener('click', toggleAudio);
+  ui.btnPlaySelected.addEventListener('click', startGame);
+  ui.btnCloseLevels.addEventListener('click', closeLevels);
+  ui.btnCloseInstructions.addEventListener('click', closeInstructions);
+  ui.btnBackMenu.addEventListener('click', returnToMenu);
+
+  ui.levelCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      applyLevel(Number(card.dataset.level));
+    });
+  });
+
+  // Close modals on backdrop click
+  ui.levelsModal.addEventListener('click', (e) => {
+    if (e.target === ui.levelsModal) closeLevels();
+  });
+  ui.instructionsModal.addEventListener('click', (e) => {
+    if (e.target === ui.instructionsModal) closeInstructions();
+  });
+
+  // Environment bar listeners
   ui.btnFog.addEventListener('click', cycleFog);
   ui.btnLanterns.addEventListener('click', toggleLanterns);
   ui.btnLightning.addEventListener('click', triggerLightning);
@@ -1186,13 +1361,18 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
-    if (e.code === 'KeyG') cycleFog();
+    if (e.code === 'Escape') {
+      if (!ui.levelsModal.classList.contains('hidden')) closeLevels();
+      else if (!ui.instructionsModal.classList.contains('hidden')) closeInstructions();
+      else if (state.mode === 'playing') returnToMenu();
+    } else if (e.code === 'KeyG') cycleFog();
     else if (e.code === 'KeyL') toggleLanterns();
     else if (e.code === 'KeyT') triggerLightning();
     else if (e.code === 'KeyM') toggleAudio();
     else if (e.code === 'KeyH') toggleUI();
   });
 
+  applyLevel(0);
   resize();
   requestAnimationFrame(frame);
 })();
