@@ -13,13 +13,17 @@
   --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-*, *::before, *::after {
+// check
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -60,17 +64,28 @@ html, body {
 #film-grain {
   opacity: 0.06;
   background-image:
-    repeating-radial-gradient(circle at 17% 32%, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 1px, transparent 1px, transparent 4px),
-    repeating-radial-gradient(circle at 83% 68%, rgba(0,0,0,0.8) 0, rgba(0,0,0,0.8) 1px, transparent 1px, transparent 3px);
+    repeating-radial-gradient(circle at 17% 32%, rgba(255, 255, 255, 0.6) 0, rgba(255, 255, 255, 0.6) 1px, transparent 1px, transparent 4px),
+    repeating-radial-gradient(circle at 83% 68%, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.8) 1px, transparent 1px, transparent 3px);
   background-size: 9px 9px, 7px 7px;
   animation: grainShift 0.45s steps(3) infinite;
 }
 
 @keyframes grainShift {
-  0% { transform: translate(0, 0); }
-  33% { transform: translate(-2px, 1px); }
-  66% { transform: translate(1px, -2px); }
-  100% { transform: translate(0, 0); }
+  0% {
+    transform: translate(0, 0);
+  }
+
+  33% {
+    transform: translate(-2px, 1px);
+  }
+
+  66% {
+    transform: translate(1px, -2px);
+  }
+
+  100% {
+    transform: translate(0, 0);
+  }
 }
 
 #vignette {
@@ -199,8 +214,13 @@ html, body {
 }
 
 @keyframes oilBlink {
-  from { opacity: 0.55; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .items-row {
@@ -234,9 +254,17 @@ html, body {
   background: rgba(240, 168, 75, 0.12);
 }
 
-.ward-icon { color: var(--accent-cyan); }
-.key-icon { color: var(--accent-gold); }
-.lantern-icon { color: var(--accent-amber); }
+.ward-icon {
+  color: var(--accent-cyan);
+}
+
+.key-icon {
+  color: var(--accent-gold);
+}
+
+.lantern-icon {
+  color: var(--accent-amber);
+}
 
 /* Relics panel */
 .relics-panel {
@@ -346,10 +374,25 @@ html, body {
 }
 
 @keyframes bannerFade {
-  0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  18% { opacity: 1; transform: translateX(-50%) translateY(0); }
-  75% { opacity: 1; transform: translateX(-50%) translateY(0); }
-  100% { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+
+  18% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
 }
 
 #objective-strip {
@@ -487,8 +530,15 @@ html, body {
 }
 
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .eyebrow {
@@ -500,8 +550,13 @@ html, body {
   font-weight: 700;
 }
 
-.eyebrow.danger { color: #e2535e; }
-.eyebrow.gold { color: #f1cc75; }
+.eyebrow.danger {
+  color: #e2535e;
+}
+
+.eyebrow.gold {
+  color: #f1cc75;
+}
 
 .game-title {
   font-family: var(--font-serif);
@@ -740,11 +795,27 @@ kbd {
   border-radius: 50%;
 }
 
-.dot.you { background: #ffffff; box-shadow: 0 0 6px #fff; }
-.dot.relic { background: #e5c16c; box-shadow: 0 0 6px #e5c16c; }
-.dot.gate { background: #72c4d4; }
-.dot.fire { background: #f08a3b; }
-.dot.hide { background: #6b9e78; }
+.dot.you {
+  background: #ffffff;
+  box-shadow: 0 0 6px #fff;
+}
+
+.dot.relic {
+  background: #e5c16c;
+  box-shadow: 0 0 6px #e5c16c;
+}
+
+.dot.gate {
+  background: #72c4d4;
+}
+
+.dot.fire {
+  background: #f08a3b;
+}
+
+.dot.hide {
+  background: #6b9e78;
+}
 
 /* Pause / End Cards */
 .status-card {
