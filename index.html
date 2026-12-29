@@ -3,193 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cursed Village — 2D Horror Adventure</title>
+  <title>Cursed Village — Single-Screen Horror Environment</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="game-container">
-    <canvas id="game-canvas"></canvas>
+  <main id="scene-wrapper">
+    <canvas id="village-canvas"></canvas>
 
-    <!-- Atmospheric CSS overlays -->
-    <div id="film-grain" aria-hidden="true"></div>
+    <!-- Subtle atmospheric screen overlays -->
     <div id="vignette" aria-hidden="true"></div>
-    <div id="danger-pulse" aria-hidden="true"></div>
-    <div id="damage-flash" aria-hidden="true"></div>
-    <div id="lightning-flash" aria-hidden="true"></div>
+    <div id="grain" aria-hidden="true"></div>
 
-    <!-- In-Game HUD -->
-    <div id="hud" class="hidden">
-      <div class="hud-top-left">
-        <div class="hud-panel vitals-panel">
-          <div class="vital-row" title="Vitality">
-            <span class="vital-label">SOUL</span>
-            <div id="hearts-display" class="hearts"></div>
-          </div>
-          <div class="vital-row" title="Stamina (Hold Shift to Sprint)">
-            <span class="vital-label">BREATH</span>
-            <div class="bar-track"><div id="stamina-bar" class="bar-fill stamina"></div></div>
-          </div>
-          <div class="vital-row" title="Lantern Oil (F to Toggle)">
-            <span class="vital-label">OIL</span>
-            <div class="bar-track"><div id="oil-bar" class="bar-fill oil"></div></div>
-          </div>
-          <div class="items-row">
-            <div class="item-chip" id="ward-chip" title="Salt Ward — Stun the Wraith (Space / Q)">
-              <span class="chip-icon ward-icon">✦</span>
-              <span id="ward-count">2</span>
-            </div>
-            <div class="item-chip locked" id="key-chip" title="Rusted Chapel Key">
-              <span class="chip-icon key-icon">⚷</span>
-              <span id="key-status">No Key</span>
-            </div>
-            <div class="item-chip" id="lantern-chip" title="Lantern State (F)">
-              <span class="chip-icon lantern-icon">◈</span>
-              <span id="lantern-status">ON</span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <!-- Minimal title badge -->
+    <header id="title-overlay">
+      <p class="eyebrow">OAKHAVEN · MIDNIGHT</p>
+      <h1>CURSED VILLAGE</h1>
+    </header>
 
-      <div class="hud-top-right">
-        <div class="hud-panel relics-panel">
-          <div class="relic-header">
-            <span class="vital-label">RELICS</span>
-            <span id="relic-count" class="relic-counter">0 / 3</span>
-          </div>
-          <div class="relic-slots">
-            <div class="relic-slot" id="relic-chalice" title="Silver Chalice (Old Manor)">
-              <span class="relic-glyph">♆</span>
-              <span class="relic-name">Chalice</span>
-            </div>
-            <div class="relic-slot" id="relic-bell" title="Sacred Bell (Forgotten Chapel)">
-              <span class="relic-glyph">⍥</span>
-              <span class="relic-name">Bell</span>
-            </div>
-            <div class="relic-slot" id="relic-effigy" title="Bone Effigy (Cemetery)">
-              <span class="relic-glyph">☠</span>
-              <span class="relic-name">Effigy</span>
-            </div>
-          </div>
-          <div class="hud-actions">
-            <button id="btn-map" class="icon-btn" title="Village Map (M / Tab)">MAP</button>
-            <button id="btn-mute" class="icon-btn" title="Toggle Audio (V)">SFX ON</button>
-            <button id="btn-pause" class="icon-btn" title="Pause (Esc)">II</button>
-          </div>
-        </div>
-      </div>
+    <!-- Unobtrusive environment controls -->
+    <nav id="controls-bar" aria-label="Environment Controls">
+      <button id="btn-fog" class="ctrl-btn" title="Cycle fog density (G)">Fog: Medium</button>
+      <button id="btn-lanterns" class="ctrl-btn active" title="Toggle flickering lanterns (L)">Lanterns: On</button>
+      <button id="btn-lightning" class="ctrl-btn" title="Trigger distant lightning (T)">Lightning</button>
+      <button id="btn-audio" class="ctrl-btn" title="Toggle ambient wind (M)">Wind: Off</button>
+      <button id="btn-hide-ui" class="ctrl-btn subtle" title="Hide UI (H)">Hide UI</button>
+    </nav>
 
-      <!-- Area / Objective banner -->
-      <div id="area-banner" class="area-banner hidden"></div>
-      <div id="objective-strip">Find the 3 Cursed Relics to break the seal at the North Gate.</div>
-
-      <!-- Subtitle / Narrative toast -->
-      <div id="subtitle-box" class="subtitle-box hidden"></div>
-
-      <!-- Hiding indicator -->
-      <div id="hiding-badge" class="hiding-badge hidden">HIDDEN — Hold still... [E] Exit</div>
-
-      <!-- Compact compass -->
-      <div id="compass-widget" title="Sense toward nearest goal">
-        <div class="compass-ring">
-          <span class="compass-n">N</span>
-          <div id="compass-needle" class="compass-needle"></div>
-        </div>
-        <span id="compass-label">North Gate</span>
-      </div>
-    </div>
-
-    <!-- Title Screen -->
-    <div id="title-screen" class="overlay-screen">
-      <div class="title-content">
-        <p class="eyebrow">OAKHAVEN · 1894</p>
-        <h1 class="game-title">CURSED<br />VILLAGE</h1>
-        <p class="tagline">Three relics bind the mist. One shadow hunts the light.</p>
-
-        <button id="btn-start" class="primary-btn">ENTER THE VILLAGE</button>
-
-        <div class="controls-grid">
-          <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows <span>Move</span></div>
-          <div class="ctrl"><kbd>Shift</kbd> <span>Sprint</span></div>
-          <div class="ctrl"><kbd>E</kbd> <span>Interact / Hide</span></div>
-          <div class="ctrl"><kbd>F</kbd> <span>Toggle Lantern</span></div>
-          <div class="ctrl"><kbd>Space</kbd> / <kbd>Q</kbd> <span>Salt Ward (Stun)</span></div>
-          <div class="ctrl"><kbd>M</kbd> / <kbd>Tab</kbd> <span>Village Map</span></div>
-        </div>
-        <p class="audio-note">Headphones recommended · Click to awaken sound</p>
-      </div>
-    </div>
-
-    <!-- Lore Note Modal -->
-    <div id="note-modal" class="overlay-screen modal-dim hidden">
-      <div class="note-card">
-        <div class="note-seal">✦</div>
-        <h2 id="note-title">Torn Journal Page</h2>
-        <p id="note-body"></p>
-        <p id="note-signature" class="note-sig"></p>
-        <button id="btn-close-note" class="secondary-btn">Fold Note [E / Esc]</button>
-      </div>
-    </div>
-
-    <!-- Map Overlay -->
-    <div id="map-modal" class="overlay-screen modal-dim hidden">
-      <div class="map-card">
-        <div class="map-header">
-          <h2>Oakhaven Village Map</h2>
-          <button id="btn-close-map" class="icon-btn">CLOSE [M]</button>
-        </div>
-        <canvas id="map-canvas" width="520" height="390"></canvas>
-        <div class="map-legend">
-          <span><i class="dot you"></i> You</span>
-          <span><i class="dot relic"></i> Relic</span>
-          <span><i class="dot gate"></i> North Gate</span>
-          <span><i class="dot fire"></i> Safe Brazier</span>
-          <span><i class="dot hide"></i> Hiding Spot</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pause Modal -->
-    <div id="pause-modal" class="overlay-screen modal-dim hidden">
-      <div class="status-card">
-        <h2>PAUSED</h2>
-        <p class="status-sub">The mist waits silently for your return.</p>
-        <div class="btn-stack">
-          <button id="btn-resume" class="primary-btn">RESUME</button>
-          <button id="btn-restart-pause" class="secondary-btn">RESTART</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Game Over Screen -->
-    <div id="gameover-screen" class="overlay-screen modal-dim hidden">
-      <div class="status-card defeat">
-        <p class="eyebrow danger">CLAIMED BY THE CURSE</p>
-        <h2 class="end-title">CONSUMED</h2>
-        <p id="gameover-reason" class="status-sub">The Wraith extinguished your lantern and dragged you into the dark.</p>
-        <div class="stats-grid">
-          <div class="stat"><span id="go-relics">0 / 3</span><label>Relics Found</label></div>
-          <div class="stat"><span id="go-time">00:00</span><label>Survived</label></div>
-          <div class="stat"><span id="go-notes">0 / 4</span><label>Notes Read</label></div>
-        </div>
-        <button id="btn-retry" class="primary-btn">TRY AGAIN</button>
-      </div>
-    </div>
-
-    <!-- Victory Screen -->
-    <div id="victory-screen" class="overlay-screen victory-dim hidden">
-      <div class="status-card victory">
-        <p class="eyebrow gold">DAWN BREAKS OVER OAKHAVEN</p>
-        <h2 class="end-title">ESCAPED</h2>
-        <p class="status-sub">With the three relics shattered against the North Gate, the iron bars groaned open and the curse dissolved into ash.</p>
-        <div class="stats-grid">
-          <div class="stat"><span id="vic-relics">3 / 3</span><label>Relics Shattered</label></div>
-          <div class="stat"><span id="vic-time">00:00</span><label>Time Taken</label></div>
-          <div class="stat"><span id="vic-notes">0 / 4</span><label>Notes Read</label></div>
-        </div>
-        <button id="btn-play-again" class="primary-btn gold-btn">PLAY AGAIN</button>
-      </div>
-    </div>
-  </div>
+    <p id="ui-hint" class="hidden">Press <kbd>H</kbd> to show controls</p>
+  </main>
 
   <script src="game.js"></script>
 </body>
