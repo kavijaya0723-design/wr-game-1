@@ -425,65 +425,95 @@
     return (0.56 + t * 0.76) * baseS;
   }
 
+  function clearKeys() {
+    for (const k in keys) delete keys[k];
+  }
+
+  function readMovementInput() {
+    let ix = 0;
+    let iy = 0;
+    if (keys['KeyA'] || keys['ArrowLeft'] || keys['a']) ix -= 1;
+    if (keys['KeyD'] || keys['ArrowRight'] || keys['d']) ix += 1;
+    if (keys['KeyW'] || keys['ArrowUp'] || keys['w']) iy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown'] || keys['s']) iy += 1;
+    const len = Math.hypot(ix, iy);
+    if (len > 0) {
+      ix /= len;
+      iy /= len;
+    }
+    return { ix, iy, hasInput: len > 0 };
+  }
+
   function updatePlayer(dt) {
     player.breathPhase += dt * 2.1;
 
-    if (state.mode !== 'playing') {
-      player.moving = false;
-      player.sprinting = false;
-      player.vx *= 0.85;
-      player.vy *= 0.85;
-      player.lanternSwing += (Math.sin(state.time * 1.6) * 0.08 - player.lanternSwing) * Math.min(1, dt * 5);
-    } else {
-      let ix = 0;
-      let iy = 0;
-      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
-      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+    // Frame-rate independent smooth damping factors
+    const accel = 1 - Math.exp(-12 * dt);
+    const decel = 1 - Math.exp(-10 * dt);
 
-      player.moving = ix !== 0 || iy !== 0;
-      player.sprinting = player.moving && (keys['ShiftLeft'] || keys['ShiftRight']);
+    let targetVx = 0;
+    let targetVy = 0;
+    let inputActive = false;
 
-      if (player.moving) {
-        const len = Math.hypot(ix, iy);
-        ix /= len;
-        iy /= len;
+    if (state.mode === 'playing') {
+      const { ix, iy, hasInput } = readMovementInput();
+      inputActive = hasInput;
+      player.sprinting = hasInput && (keys['ShiftLeft'] || keys['ShiftRight']);
+
+      if (hasInput) {
         if (Math.abs(ix) > 0.05) player.facing = ix > 0 ? 1 : -1;
 
-        const baseSpeed = player.sprinting ? 0.25 : 0.145;
-        // Scale vertical speed slightly for perspective feel
-        player.vx = ix * baseSpeed;
-        player.vy = iy * baseSpeed * 0.58;
+        // Slightly scale movement speed with perspective depth along the village road
+        const depthNorm = Math.max(0, Math.min(1, (player.y - 0.58) / 0.38));
+        const depthSpeedFactor = 0.72 + depthNorm * 0.44;
+        const baseSpeed = (player.sprinting ? 0.24 : 0.145) * depthSpeedFactor;
 
-        player.x = Math.max(0.06, Math.min(0.94, player.x + player.vx * dt));
-        player.y = Math.max(0.60, Math.min(0.94, player.y + player.vy * dt));
-
-        // Walk cycle phase & boot dust puffs
-        const freq = player.sprinting ? 13.5 : 8.6;
-        player.walkPhase += dt * freq;
-
-        player.stepTimer -= dt;
-        if (player.stepTimer <= 0) {
-          player.stepTimer = player.sprinting ? 0.23 : 0.37;
-          audio.playStep(player.sprinting);
-          if (stepPuffs.length < 36) {
-            stepPuffs.push({
-              x: player.x - player.facing * 0.004,
-              y: player.y + 0.002,
-              vx: -player.facing * (0.008 + Math.random() * 0.014),
-              vy: -0.005 - Math.random() * 0.009,
-              r: 4 + Math.random() * 4,
-              alpha: player.sprinting ? 0.34 : 0.22
-            });
-          }
-        }
-        player.lanternSwing += ((player.sprinting ? -0.35 : -0.18) * player.facing + Math.sin(player.walkPhase) * 0.16 - player.lanternSwing) * Math.min(1, dt * 10);
-      } else {
-        player.vx *= 0.78;
-        player.vy *= 0.78;
-        player.lanternSwing += (Math.sin(state.time * 1.9) * 0.08 - player.lanternSwing) * Math.min(1, dt * 6);
+        targetVx = ix * baseSpeed;
+        targetVy = iy * baseSpeed * 0.62;
       }
+    } else {
+      player.sprinting = false;
+    }
+
+    // Smoothly accelerate toward target velocity or glide to a halt
+    const blend = inputActive ? accel : decel;
+    player.vx += (targetVx - player.vx) * blend;
+    player.vy += (targetVy - player.vy) * blend;
+
+    const speedMag = Math.hypot(player.vx, player.vy);
+    if (!inputActive && speedMag < 0.002) {
+      player.vx = 0;
+      player.vy = 0;
+    }
+
+    player.moving = speedMag > 0.012;
+
+    if (player.moving) {
+      player.x = Math.max(0.06, Math.min(0.94, player.x + player.vx * dt));
+      player.y = Math.max(0.60, Math.min(0.94, player.y + player.vy * dt));
+
+      // Drive walk-cycle cadence directly from actual smoothed speed
+      const freq = 38 * speedMag;
+      player.walkPhase += dt * Math.min(14.5, Math.max(5.5, freq));
+
+      player.stepTimer -= dt;
+      if (player.stepTimer <= 0 && inputActive) {
+        player.stepTimer = player.sprinting ? 0.23 : 0.37;
+        audio.playStep(player.sprinting);
+        if (stepPuffs.length < 36) {
+          stepPuffs.push({
+            x: player.x - player.facing * 0.004,
+            y: player.y + 0.002,
+            vx: -player.vx * 0.08 + (Math.random() - 0.5) * 0.008,
+            vy: -0.005 - Math.random() * 0.009,
+            r: 4 + Math.random() * 4,
+            alpha: player.sprinting ? 0.34 : 0.22
+          });
+        }
+      }
+      player.lanternSwing += ((player.sprinting ? -0.35 : -0.18) * player.facing + Math.sin(player.walkPhase) * 0.16 - player.lanternSwing) * Math.min(1, dt * 10);
+    } else {
+      player.lanternSwing += (Math.sin(state.time * 1.9) * 0.08 - player.lanternSwing) * Math.min(1, dt * 6);
     }
 
     // Simple trailing cloth physics for the crimson scarf
@@ -2076,7 +2106,8 @@
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    if (e.key) keys[e.key.toLowerCase()] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
     }
     if (e.repeat) return;
@@ -2093,7 +2124,10 @@
 
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
+    if (e.key) keys[e.key.toLowerCase()] = false;
   });
+
+  window.addEventListener('blur', clearKeys);
 
   applyLevel(0);
   resize();
