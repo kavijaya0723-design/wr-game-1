@@ -28,6 +28,12 @@
     btnPlaySelected: document.getElementById('btn-play-selected'),
     btnCloseLevels: document.getElementById('btn-close-levels'),
     btnCloseInstructions: document.getElementById('btn-close-instructions'),
+    houseModal: document.getElementById('house-modal'),
+    houseEyebrow: document.getElementById('house-modal-eyebrow'),
+    houseTitle: document.getElementById('house-modal-title'),
+    houseDesc: document.getElementById('house-modal-desc'),
+    houseClue: document.getElementById('house-modal-clue'),
+    btnCloseHouse: document.getElementById('btn-close-house'),
     btnBackMenu: document.getElementById('btn-back-menu'),
     whisper: document.getElementById('whisper-toast'),
     btnFog: document.getElementById('btn-fog'),
@@ -2440,6 +2446,9 @@
     drawFogLayer('front', W, H, px, py);
     drawSmokeAndMotes(W, H, dt, px, py);
 
+    // 12. Floating interaction prompt when near a house
+    drawHousePrompt(W, H, px, py);
+
     // Subtle lightning skywash over whole scene
     if (state.lightning > 0.02) {
       ctx.fillStyle = `rgba(210, 228, 255, ${state.lightning * 0.24})`;
@@ -2447,6 +2456,131 @@
     }
 
     requestAnimationFrame(frame);
+  }
+
+  // =========================================================================
+  // HOUSE INVESTIGATION
+  // =========================================================================
+  const INVESTIGATABLES = [
+    {
+      id: 'cottage',
+      eyebrow: 'ABANDONED COTTAGE',
+      name: "Woodcutter's Cottage",
+      x: 0.10,
+      y: 0.63,
+      promptY: -0.11,
+      radius: 0.13,
+      desc: 'Cold soot drifts from the cracked chimney. The wooden door hangs loose on rusted hinges, and dried moss crawls across the shutters.',
+      clue: 'Clue: Fresh claw marks run down the doorframe from the inside.'
+    },
+    {
+      id: 'manor',
+      eyebrow: 'TWO-STORY MANOR',
+      name: 'Old Blackwood Manor',
+      x: 0.27,
+      y: 0.66,
+      promptY: -0.16,
+      radius: 0.14,
+      desc: 'One upstairs window glows faintly with amber candlelight. You hear the slow creak of floorboards beneath the silence.',
+      clue: 'Clue: A torn diary page reads — “Never answer when the chapel bell strikes thirteen.”'
+    },
+    {
+      id: 'gate',
+      eyebrow: 'IRON ARCHWAY',
+      name: 'Village Chapel Gate',
+      x: 0.50,
+      y: 0.618,
+      promptY: -0.15,
+      radius: 0.13,
+      desc: 'The half-ajar wrought-iron gate groans in the wind. A crow watches from the mossy stone pillar as mist curls past the bars.',
+      clue: 'Clue: Three hollow notches are carved into the iron crest above the arch.'
+    },
+    {
+      id: 'tavern',
+      eyebrow: 'RUINED TAVERN',
+      name: 'Hollow Lantern Tavern',
+      x: 0.74,
+      y: 0.665,
+      promptY: -0.16,
+      radius: 0.14,
+      desc: 'A crooked porch lantern sways above stacked crates and damp barrels. The front door is ajar, revealing pitch-black darkness inside.',
+      clue: 'Clue: Half-melted wax candles sit beside an overturned ledger dated October 1894.'
+    },
+    {
+      id: 'shed',
+      eyebrow: 'DILAPIDATED SHED',
+      name: 'Abandoned Shed',
+      x: 0.91,
+      y: 0.65,
+      promptY: -0.11,
+      radius: 0.13,
+      desc: 'Rotting planks lean sharply toward the dark path. An iron padlock lies snapped in the weeds outside the doorway.',
+      clue: 'Clue: Someone recently dragged a heavy wooden crate toward the old wishing well.'
+    }
+  ];
+
+  const investigatedIds = new Set();
+
+  function getNearestHouse() {
+    if (state.mode !== 'playing') return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const h of INVESTIGATABLES) {
+      const d = Math.hypot((player.x - h.x) * 1.15, (player.y - h.y) * 1.8);
+      if (d < h.radius && d < bestDist) {
+        bestDist = d;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  function drawHousePrompt(W, H, px, py) {
+    const house = getNearestHouse();
+    if (!house || !ui.houseModal.classList.contains('hidden')) return;
+
+    const bob = Math.sin(state.time * 3.8) * 3.5;
+    const sx = house.x * W + px * 30;
+    const sy = (house.y + house.promptY) * H + py * 14 + bob;
+    const done = investigatedIds.has(house.id);
+    const label = `[E] Investigate ${house.name}${done ? ' ✓' : ''}`;
+
+    ctx.save();
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const pw = tw + 24;
+    const ph = 30;
+    const rx = Math.max(12, Math.min(W - pw - 12, sx - pw / 2));
+    const ry = Math.max(12, sy - ph / 2);
+
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.86)';
+    ctx.strokeStyle = done ? 'rgba(130, 214, 178, 0.72)' : 'rgba(229, 190, 115, 0.82)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pw, ph, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f2e8d4';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, rx + pw / 2, ry + ph / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function openHouseModal(house) {
+    investigatedIds.add(house.id);
+    ui.houseEyebrow.textContent = house.eyebrow;
+    ui.houseTitle.textContent = house.name;
+    ui.houseDesc.textContent = house.desc;
+    ui.houseClue.textContent = house.clue;
+    ui.houseModal.classList.remove('hidden');
+    clearKeys();
+    audio.playSpiritChime(LEVELS[state.selectedLevel].blood);
+  }
+
+  function closeHouseModal() {
+    ui.houseModal.classList.add('hidden');
   }
 
   // =========================================================================
@@ -2574,6 +2708,10 @@
   ui.instructionsModal.addEventListener('click', (e) => {
     if (e.target === ui.instructionsModal) closeInstructions();
   });
+  ui.btnCloseHouse.addEventListener('click', closeHouseModal);
+  ui.houseModal.addEventListener('click', (e) => {
+    if (e.target === ui.houseModal) closeHouseModal();
+  });
 
   // Environment bar listeners
   ui.btnFog.addEventListener('click', cycleFog);
@@ -2590,9 +2728,17 @@
     }
     if (e.repeat) return;
     if (e.code === 'Escape') {
-      if (!ui.levelsModal.classList.contains('hidden')) closeLevels();
+      if (!ui.houseModal.classList.contains('hidden')) closeHouseModal();
+      else if (!ui.levelsModal.classList.contains('hidden')) closeLevels();
       else if (!ui.instructionsModal.classList.contains('hidden')) closeInstructions();
       else if (state.mode === 'playing') returnToMenu();
+    } else if (e.code === 'KeyE') {
+      if (!ui.houseModal.classList.contains('hidden')) {
+        closeHouseModal();
+      } else if (state.mode === 'playing') {
+        const house = getNearestHouse();
+        if (house) openHouseModal(house);
+      }
     } else if (e.code === 'KeyG') cycleFog();
     else if (e.code === 'KeyL') toggleLanterns();
     else if (e.code === 'KeyT') triggerLightning();

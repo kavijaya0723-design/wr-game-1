@@ -99,6 +99,7 @@
 
           <div class="key-list">
             <div class="key-row"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span><span>Explore &amp; walk through the village</span></div>
+            <div class="key-row"><span class="keys"><kbd>E</kbd></span><span>Investigate nearby house / gate</span></div>
             <div class="key-row"><span class="keys"><kbd>Shift</kbd></span><span>Sprint (faster stride &amp; scarf trail)</span></div>
             <div class="key-row"><span class="keys"><kbd>Mouse</kbd></span><span>Subtle parallax camera look</span></div>
             <div class="key-row"><span class="keys"><kbd>G</kbd></span><span>Cycle Fog density (Low / Medium / Heavy)</span></div>
@@ -112,6 +113,22 @@
 
         <div class="modal-actions">
           <button id="btn-close-instructions" class="menu-btn compact">CLOSE [ESC]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- House Investigation Modal -->
+    <div id="house-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="house-modal-title">
+      <div class="modal-panel instructions-panel">
+        <div class="wax-seal" aria-hidden="true">❖</div>
+        <p id="house-modal-eyebrow" class="eyebrow">ABANDONED DWELLING</p>
+        <h2 id="house-modal-title" class="modal-title">House Name</h2>
+        <div class="instructions-body">
+          <p id="house-modal-desc" class="lore-intro"></p>
+          <p id="house-modal-clue" class="house-clue"></p>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-house" class="menu-btn compact">CLOSE [E / ESC]</button>
         </div>
       </div>
     </div>

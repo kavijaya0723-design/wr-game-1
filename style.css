@@ -531,6 +531,19 @@ body {
   text-align: center;
 }
 
+.house-clue {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #e9d29e;
+  text-align: center;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: rgba(229, 190, 115, 0.08);
+  border: 1px solid rgba(229, 190, 115, 0.28);
+}
+
 .key-list {
   display: flex;
   flex-direction: column;
